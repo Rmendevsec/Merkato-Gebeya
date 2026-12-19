@@ -127,6 +127,7 @@ export default function AuthUI({
           key={mode}
         >
           <BrandLogo />
+
           <h1 className="rise" style={{ "--i": 0 }}>
             {c.title}
           </h1>

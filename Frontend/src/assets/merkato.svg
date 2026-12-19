@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 780" width="600" height="780">
+  
+  <g fill="none" stroke="#FF4D00" stroke-linecap="round" stroke-linejoin="round">
+    
+    <circle cx="335" cy="135" r="82" stroke-width="34" />
+    
+    <line x1="330" y1="228" x2="290" y2="415" stroke-width="44" />
+    
+    <polyline points="315,295 225,298 150,368" stroke-width="38" />
+    
+    <polyline points="318,295 395,342 502,342" stroke-width="38" />
+    
+    <line x1="288" y1="418" x2="145" y2="590" stroke-width="42" />
+    
+    <polyline points="295,418 398,495 322,582" stroke-width="42" />
+  </g>
+
+  
+  <g fill="none" stroke="#0B0B0B" stroke-linecap="round" stroke-linejoin="round">
+    
+    <path d="M 102,428 Q 102,412 118,412 L 152,412 Q 168,412 168,428 L 168,468 L 102,468 Z" fill="#FFFFFF" stroke-width="2.5" />
+    
+    <circle cx="116" cy="421" r="3.5" stroke-width="2" fill="#FFFFFF" />
+    <circle cx="154" cy="421" r="3.5" stroke-width="2" fill="#FFFFFF" />
+    
+    <path d="M 116,421 C 116,368 154,368 154,421" stroke-width="2.5" />
+  </g>
+
+  
+  <g fill="none" stroke="#0B0B0B" stroke-linecap="round" stroke-linejoin="round">
+    
+    <path d="M 468,395 Q 468,379 484,379 L 518,379 Q 534,379 534,395 L 534,435 L 468,435 Z" fill="#FFFFFF" stroke-width="2.5" />
+    
+    <circle cx="482" cy="388" r="3.5" stroke-width="2" fill="#FFFFFF" />
+    <circle cx="520" cy="388" r="3.5" stroke-width="2" fill="#FFFFFF" />
+    
+    <path d="M 482,388 C 482,335 520,335 520,388" stroke-width="2.5" />
+  </g>
+
+  
+  <text x="300" y="720" text-anchor="middle" font-family="&#39;Noto Sans Ethiopic&#39;, &#39;Nyala&#39;, &#39;Abyssinica SIL&#39;, sans-serif" font-size="88" font-weight="700">
+    <tspan fill="#FF4D00">መርካቶ </tspan><tspan fill="#0B0B0B">ገበያ</tspan>
+  </text>
+</svg>
