@@ -1,3 +1,4 @@
+import AdminUsers from "./pages/admin/Users.jsx";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { RequireRole, useAuth } from "./auth.jsx";
 import { homeFor } from "./api.js";
@@ -108,6 +109,14 @@ export default function App() {
         />
 
         <Route path="*" element={<Navigate to="/" replace />} />
+        <Route
+  path="/admin/users"
+  element={
+    <RequireRole roles={["ADMIN"]}>
+      <AdminUsers />
+    </RequireRole>
+  }
+/>
       </Routes>
     </>
   );

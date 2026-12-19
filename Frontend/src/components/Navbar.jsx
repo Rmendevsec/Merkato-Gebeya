@@ -18,6 +18,7 @@ const LINKS = {
   ADMIN: [
     { to: "/admin", label: "Dashboard" },
     { to: "/admin/kyc", label: "KYC Review" },
+    { to: "/admin/users", label: "Users" },
   ],
 };
 

@@ -679,3 +679,21 @@ a.card2:hover { border-color: var(--o); }
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Admin table */
+.table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.table thead { background: #f5f6f8; }
+.table th, .table td {
+  padding: 14px 18px;
+  text-align: left;
+  border-bottom: 1px solid var(--ln);
+}
+.table th {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--mut);
+}
+.table tbody tr:last-child td { border-bottom: 0; }
+.table tbody tr:hover { background: #fafbfc; }
