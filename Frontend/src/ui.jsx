@@ -4,8 +4,13 @@ export function useLoad(fn, deps = [], poll = 0) {
   const [data, setData] = useState(null);
   const [err, setErr] = useState("");
   const run = useCallback(async () => {
-    try { setData(await fn()); setErr(""); } catch (e) { setErr(e.message); }
-  }, deps); // eslint-disable-line react-hooks/exhaustive-deps
+    try {
+      setData(await fn());
+      setErr("");
+    } catch (e) {
+      setErr(e.message);
+    }
+  }, deps);
   useEffect(() => {
     run();
     if (!poll) return undefined;
@@ -16,7 +21,12 @@ export function useLoad(fn, deps = [], poll = 0) {
 }
 
 export const Btn = ({ variant = "solid", busy, children, ...p }) => (
-  <button type="button" {...p} className={`b ${variant} ${p.className || ""}`} disabled={busy || p.disabled}>
+  <button
+    type="button"
+    {...p}
+    className={`b ${variant} ${p.className || ""}`}
+    disabled={busy || p.disabled}
+  >
     {busy ? "…" : children}
   </button>
 );
@@ -37,18 +47,35 @@ export const Badge = ({ s }) => (
 
 export const Card = ({ title, right, children, className = "" }) => (
   <section className={`card2 ${className}`}>
-    {(title || right) && <header><h3>{title}</h3>{right}</header>}
+    {(title || right) && (
+      <header>
+        <h3>{title}</h3>
+        {right}
+      </header>
+    )}
     {children}
   </section>
 );
 
 export const Msg = ({ err, ok }) =>
-  err ? <p className="msg bad" role="alert">{err}</p> : ok ? <p className="msg good">{ok}</p> : null;
+  err ? (
+    <p className="msg bad" role="alert">
+      {err}
+    </p>
+  ) : ok ? (
+    <p className="msg good">{ok}</p>
+  ) : null;
 
 export const Stars = ({ value, onChange }) => (
   <span className="stars">
     {[1, 2, 3, 4, 5].map((n) => (
-      <button key={n} type="button" aria-label={`${n} stars`} className={n <= value ? "on" : ""} onClick={() => onChange(n)}>
+      <button
+        key={n}
+        type="button"
+        aria-label={`${n} stars`}
+        className={n <= value ? "on" : ""}
+        onClick={() => onChange(n)}
+      >
         ★
       </button>
     ))}
@@ -57,7 +84,8 @@ export const Stars = ({ value, onChange }) => (
 
 export function getPosition() {
   return new Promise((res, rej) => {
-    if (!navigator.geolocation) return rej(new Error("Location is not available on this device"));
+    if (!navigator.geolocation)
+      return rej(new Error("Location is not available on this device"));
     navigator.geolocation.getCurrentPosition(
       (p) => res({ lat: p.coords.latitude, lng: p.coords.longitude }),
       () => rej(new Error("Location permission denied")),

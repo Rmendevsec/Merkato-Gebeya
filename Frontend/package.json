@@ -13,7 +13,7 @@
   "dependencies": {
     "@prisma/client": "^7.10.1",
     "@tailwindcss/vite": "^4.3.1",
-    "axios": "^1.18.1",
+    "axios": "^1.22.0",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
@@ -24,7 +24,8 @@
     "lucide-react": "^1.75.0",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
-    "react-router-dom": "^7.18.0",
+    "react-router-dom": "^7.18.8",
+    "socket.io-client": "^4.8.4",
     "tailwindcss": "^4.3.1",
     "zod": "^4.6.7"
   },

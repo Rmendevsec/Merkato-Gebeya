@@ -1,8 +1,7 @@
-// src/pages/AuthPage.jsx
 import { useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import MerkatoAuth from "./MerkatoAuth.jsx";
-import { api, homeFor } from "../api.js";
+import AuthUI from "../auth-ui.jsx";
+import { api, homeFor, session } from "../api.js";
 import { useAuth } from "../auth.jsx";
 
 const ROLES = [
@@ -15,113 +14,126 @@ export default function AuthPage({ initial = "login" }) {
   const nav = useNavigate();
   const { signIn } = useAuth();
   const [sp] = useSearchParams();
+
   const [role, setRole] = useState(
     ROLES.some((r) => r[0] === sp.get("role")) ? sp.get("role") : "customer"
   );
-  const [mode, setMode] = useState(initial);
+  const [mode, setMode] = useState(
+    sp.get("mode") === "register" ? "register" : initial
+  );
+
   const roleRef = useRef(role);
   roleRef.current = role;
+
   const loggedIn = useRef(null);
 
-  const adapter = useMemo(() => ({
-    async login(v) {
-      const d = await api("/auth/login", {
-        method: "POST",
-        body: { phone: v.id, password: v.password },
-      });
-      const user = await signIn(d);
-      loggedIn.current = user;
-    },
+  /* ---------- Adapter: maps wizard callbacks → backend endpoints ---------- */
 
-    // Called after step 1 (basic info) to check if phone exists
-    async checkPhone(phone) {
-      try {
-        await api("/auth/register", {
+  const adapter = useMemo(
+    () => ({
+      /* Login */
+      async login({ id, password }) {
+        const data = await api("/auth/login", {
           method: "POST",
-          body: { phone, password: "x", email: undefined },
+          body: { phone: id, password },
+          skipAuth: true,
         });
-        return "unexpected";
-      } catch (e) {
-        if (e.status === 400 && e.message.toLowerCase().includes("already")) {
-          return "exists";
+        const user = await signIn(data);
+        loggedIn.current = user;
+        return user;
+      },
+
+      /* Register (customer/driver/merchant) + auto-KYC + vehicle */
+      async register(v) {
+        const r = roleRef.current;
+        const endpoint =
+          r === "driver"
+            ? "/auth/register/driver"
+            : r === "merchant"
+            ? "/auth/register/merchant"
+            : "/auth/register";
+
+        // 1. Create user account → get tokens
+        const data = await api(endpoint, {
+          method: "POST",
+          body: {
+            phone: v.phone,
+            email: v.email || undefined,
+            password: v.password,
+          },
+          skipAuth: true,
+        });
+
+        // Store tokens immediately so KYC/vehicle calls are authenticated
+        session.set(data);
+        const user = await signIn(data);
+        loggedIn.current = user;
+
+        // 2. KYC upload (only for driver/merchant, silently ignore failure)
+        if (r !== "customer" && v.nationalId) {
+          const fd = new FormData();
+          fd.append("fullName", v.name);
+          fd.append("nationalIdNumber", v.nationalId);
+          fd.append("emergencyContactName", v.emergencyName || "N/A");
+          fd.append("emergencyContactPhone", v.emergencyPhone || "+251900000000");
+          fd.append("emergencyContactAddress", v.emergencyAddress || "Addis Ababa");
+          if (v.nationalIdImage) fd.append("nationalIdImage", v.nationalIdImage);
+          if (v.drivingLicenseImage) fd.append("drivingLicenseImage", v.drivingLicenseImage);
+          if (v.tradeLicenseImage) fd.append("tradeLicenseImage", v.tradeLicenseImage);
+          if (v.tinNumber) fd.append("tinNumber", v.tinNumber);
+          if (v.storeAddress) fd.append("storeAddress", v.storeAddress);
+          if (v.storeName) fd.append("storeNumber", v.storeName);
+
+          try {
+            await api("/kyc/submit", { method: "POST", form: fd });
+          } catch (e) {
+            console.warn("KYC upload failed — user can retry from dashboard:", e.message);
+          }
         }
-        return "ok";
-      }
-    },
 
-    async register(v) {
-      // Map the wizard data to your backend endpoints
-      const endpoint =
-        roleRef.current === "driver" ? "/auth/register/driver"
-        : roleRef.current === "merchant" ? "/auth/register/merchant"
-        : "/auth/register";
-
-      // 1. Create user (gets JWT immediately)
-      const d = await api(endpoint, {
-        method: "POST",
-        body: {
-          phone: v.phone,
-          email: v.email || undefined,
-          password: v.password,
-        },
-      });
-      const user = await signIn(d);
-      loggedIn.current = user;
-
-      // 2. Upload KYC (only for driver/merchant)
-      if (roleRef.current !== "customer" && v.nationalId) {
-        const fd = new FormData();
-        fd.append("fullName", v.name);
-        fd.append("nationalIdNumber", v.nationalId);
-        fd.append("emergencyContactName", v.emergencyName || "N/A");
-        fd.append("emergencyContactPhone", v.emergencyPhone || "+251900000000");
-        fd.append("emergencyContactAddress", v.emergencyAddress || "Addis Ababa");
-        if (v.nationalIdImage) fd.append("nationalIdImage", v.nationalIdImage);
-        if (v.drivingLicenseImage) fd.append("drivingLicenseImage", v.drivingLicenseImage);
-        if (v.tradeLicenseImage) fd.append("tradeLicenseImage", v.tradeLicenseImage);
-        if (v.tinNumber) fd.append("tinNumber", v.tinNumber);
-        if (v.storeName) fd.append("storeAddress", v.storeAddress || "Addis Ababa");
-
-        try {
-          await api("/kyc/submit", { method: "POST", form: fd });
-        } catch (e) {
-          console.error("KYC upload failed:", e);
-          // Don't block registration — user can upload later from dashboard
+        // 3. Driver vehicle (silently ignore failure)
+        if (r === "driver" && v.plateNumber) {
+          try {
+            await api("/vehicles/add", {
+              method: "POST",
+              body: {
+                type: v.vehicleType || "MOTORCYCLE",
+                plateNumber: v.plateNumber,
+                make: v.make || "Unknown",
+                model: v.model || "Unknown",
+                year: parseInt(v.year || "2020", 10),
+              },
+            });
+          } catch (e) {
+            console.warn("Vehicle registration failed — can be added later:", e.message);
+          }
         }
-      }
 
-      // 3. For drivers, add vehicle if provided
-      if (roleRef.current === "driver" && v.plateNumber) {
-        try {
-          await api("/vehicles/add", {
-            method: "POST",
-            body: {
-              type: v.vehicleType || "MOTORCYCLE",
-              plateNumber: v.plateNumber,
-              make: v.make || "Unknown",
-              model: v.model || "Unknown",
-              year: parseInt(v.year || "2020", 10),
-            },
-          });
-        } catch (e) {
-          console.error("Vehicle add failed:", e);
-        }
-      }
-    },
+        return user;
+      },
 
-    async sendCode() {
-      throw new Error("Password reset is coming soon. Please contact support.");
-    },
-    async verify() {
-      throw new Error("OTP is not available yet.");
-    },
-    async resend() {
-      throw new Error("Not available yet.");
-    },
-    async google() {
-      window.alert("Google sign-in will be available soon.");
-    },
-  }), [signIn]);
+      /* Password reset — not implemented in backend yet, but callable */
+      async sendCode(contact) {
+        // TODO: implement when backend adds /auth/forgot-password
+        throw new Error(
+          "Password reset is coming soon. Please contact support@merkato.et for help."
+        );
+      },
+
+      async verify({ contact, code }) {
+        // TODO: implement when backend adds /auth/verify-otp
+        throw new Error("OTP verification is not available yet.");
+      },
+
+      async resend(contact) {
+        // TODO: implement
+        throw new Error("Resend is not available yet.");
+      },
+    }),
+    [signIn]
+  );
+
+  /* ---------- On successful login/register → redirect by role ---------- */
 
   const onSuccess = () => {
     if (loggedIn.current) {
@@ -129,29 +141,33 @@ export default function AuthPage({ initial = "login" }) {
     }
   };
 
+  /* ---------- Role picker (only shown in register mode) ---------- */
+
+  const rolePicker =
+    mode === "register" ? (
+      <div className="role-pick">
+        <small>Join as</small>
+        {ROLES.map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            className={role === key ? "on" : ""}
+            onClick={() => setRole(key)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    ) : null;
+
   return (
-    <>
-      {mode === "register" && (
-        <div className="role-pick">
-          <small>Join as</small>
-          {ROLES.map(([k, label]) => (
-            <button
-              key={k}
-              type="button"
-              className={role === k ? "on" : ""}
-              onClick={() => setRole(k)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
-      <MerkatoAuth
-        initial={initial}
-        api={adapter}
-        onSuccess={onSuccess}
-        onModeChange={setMode}
-      />
-    </>
+    <AuthUI
+      api={adapter}
+      initial={mode}
+      onSuccess={onSuccess}
+      onModeChange={setMode}
+      role={role}
+      rolePicker={rolePicker}
+    />
   );
 }

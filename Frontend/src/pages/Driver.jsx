@@ -1,97 +1,115 @@
-// src/pages/Driver.jsx
-import React, { useState, useEffect } from "react";
-import api from "../api/axios";
+import { useCallback, useEffect, useState } from "react";
+import { api, money } from "../api.js";
+import { Badge, Btn, Card, Msg } from "../ui.jsx";
 
-const etb = (n) => Number(n).toLocaleString("en-US") + " ETB";
+const POLL_MS = 10000;
 
 export default function Driver() {
-  const [isOnline, setIsOnline] = useState(false);
+  const [online, setOnline] = useState(false);
   const [orders, setOrders] = useState([]);
-  const [myJob, setMyJob] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState("");
+  const [msg, setMsg] = useState("");
+  const [busyId, setBusyId] = useState(null);
 
-  const fetchOrders = async () => {
+  const load = useCallback(async () => {
     try {
-      const res = await api.get("/orders/available");
-      setOrders(res.data.orders);
-    } catch (err) { console.error(err); }
-  };
+      const d = await api("/orders/available");
+      setOrders(d.orders || []);
+    } catch (e) {
+      setErr(e.message);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    fetchOrders();
-    setLoading(false);
-    // Poll for new orders every 10 seconds if online
-    let interval;
-    if (isOnline) {
-      interval = setInterval(fetchOrders, 10000);
+    load();
+    if (!online) return undefined;
+    const t = setInterval(load, POLL_MS);
+    return () => clearInterval(t);
+  }, [online, load]);
+
+  const accept = async (id) => {
+    setBusyId(id);
+    setErr("");
+    setMsg("");
+    try {
+      await api(`/orders/${id}/accept`, { method: "PATCH" });
+      setMsg("Order accepted — navigate to the merchant.");
+      await load();
+    } catch (e) {
+      setErr(e.message || "Accept failed");
+    } finally {
+      setBusyId(null);
     }
-    return () => clearInterval(interval);
-  }, [isOnline]);
-
-  const acceptJob = async (id) => {
-    try {
-      await api.patch(`/orders/${id}/accept`);
-      alert("Job Accepted! Navigate to the merchant.");
-      fetchOrders(); // Refresh to show it's gone from available
-    } catch (err) { alert(err.response?.data?.message || "Error"); }
   };
-
-  const markDelivered = async (id) => {
-    try {
-      await api.patch(`/orders/${id}/status`, { status: "DELIVERED" });
-      alert("Order Delivered! Wallet updated.");
-      setMyJob(null);
-      fetchOrders();
-    } catch (err) { alert(err.response?.data?.message || "Error"); }
-  };
-
-  if (loading) return <div className="p-10 text-center">Loading...</div>;
 
   return (
-    <div className="min-h-screen bg-gray-50 p-6">
-      <div className="max-w-4xl mx-auto">
-        {/* Header with Online Toggle */}
-        <div className="flex justify-between items-center mb-8">
-          <h1 className="text-3xl font-bold text-gray-900">Driver Dashboard</h1>
-          <div className="flex items-center gap-3">
-            <span className="text-sm font-medium text-gray-600">{isOnline ? "Online" : "Offline"}</span>
-            <button 
-              onClick={() => setIsOnline(!isOnline)}
-              className={`w-14 h-8 rounded-full transition-colors relative ${isOnline ? 'bg-green-500' : 'bg-gray-300'}`}
-            >
-              <span className={`absolute top-1 w-6 h-6 rounded-full bg-white transition-transform ${isOnline ? 'left-7' : 'left-1'}`}></span>
-            </button>
-          </div>
+    <main className="wrap">
+      <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+        <div>
+          <h1 style={{ margin: 0 }}>Driver Dashboard</h1>
+          <p className="muted small">
+            Status: <strong style={{ color: online ? "#12b76a" : "#98a2b3" }}>{online ? "Online" : "Offline"}</strong>
+          </p>
         </div>
+        <label style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
+          <span className="muted small">Go online</span>
+          <span
+            onClick={() => setOnline((o) => !o)}
+            role="switch"
+            aria-checked={online}
+            tabIndex={0}
+            onKeyDown={(e) => (e.key === " " || e.key === "Enter") && setOnline((o) => !o)}
+            className="toggle"
+          >
+            <span className="dot" />
+          </span>
+        </label>
+      </header>
 
-        {!isOnline ? (
-          <div className="bg-white p-10 rounded-xl shadow-sm border text-center text-gray-500">
-            You are currently Offline. Turn the switch on to see orders.
+      <Msg err={err} ok={msg} />
+
+      {!online && (
+        <Card>
+          <p className="muted">
+            You are currently <strong>Offline</strong>. Toggle online to see pending delivery jobs.
+          </p>
+        </Card>
+      )}
+
+      {online && loading && (
+        <div className="page-loader"><div className="spinner" /></div>
+      )}
+
+      {online && !loading && orders.length === 0 && (
+        <p className="muted pad">No pending orders right now. Keep this tab open — it auto-refreshes.</p>
+      )}
+
+      {online && orders.map((o) => (
+        <Card key={o.id} title={`Delivery #${o.id.slice(0, 6).toUpperCase()}`} right={<Badge s="PENDING" />}>
+          <div className="line">
+            <span>Pickup</span>
+            <b>{o.merchantProfile?.storeName || "Merchant Store"}</b>
           </div>
-        ) : (
-          <div className="space-y-4">
-            <h2 className="text-xl font-bold text-gray-700">Available Orders Nearby</h2>
-            {orders.length === 0 ? <p className="text-gray-500">No pending orders right now. Keep checking!</p> : null}
-            
-            {orders.map(o => (
-              <div key={o.id} className="bg-white p-4 rounded-xl shadow-sm border">
-                <div className="flex justify-between items-start mb-2">
-                  <div>
-                    <h3 className="font-bold text-lg">Delivery Job #{o.id.slice(0,6)}</h3>
-                    <p className="text-sm text-gray-500">Pickup: <span className="font-medium text-black">{o.merchantProfile?.storeName || "Merchant Store"}</span></p>
-                    <p className="text-sm text-gray-500">Drop-off: <span className="font-medium text-black">{o.deliveryAddress}</span></p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-sm text-gray-500">Est. Pay</p>
-                    <p className="font-bold text-[#FC5207]">{etb(o.deliveryFee || 50)}</p>
-                  </div>
-                </div>
-                <button onClick={() => acceptJob(o.id)} className="mt-4 w-full bg-[#FC5207] text-white py-3 rounded-lg font-bold">Accept Job</button>
-              </div>
-            ))}
+          <div className="line">
+            <span>Drop-off</span>
+            <b>{o.deliveryAddress}</b>
           </div>
-        )}
-      </div>
-    </div>
+          <div className="line">
+            <span>Items</span>
+            <b>{o.items?.length || 0}</b>
+          </div>
+          <div className="line total">
+            <span>Est. pay</span>
+            <b>{money(o.deliveryFee || 50)}</b>
+          </div>
+          <Btn busy={busyId === o.id} onClick={() => accept(o.id)}>
+            Accept Job
+          </Btn>
+        </Card>
+      ))}
+    </main>
   );
 }
