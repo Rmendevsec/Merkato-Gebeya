@@ -5,10 +5,14 @@ import { useCart } from "../cart.jsx";
 const LINKS = {
   CUSTOMER: [
     { to: "/shop", label: "Shop" },
+    { to: "/feed", label: "🎬 Feed" },          // ← NEW
+    { to: "/live", label: "🔴 Live" },
     { to: "/my-orders", label: "My Orders" },
   ],
   MERCHANT: [
     { to: "/merchant", label: "Dashboard" },
+    { to: "/merchant/videos", label: "Videos" },
+    { to: "/merchant/live", label: "Go Live" },
     { to: "/kyc", label: "KYC" },
   ],
   DRIVER: [
@@ -22,13 +26,20 @@ const LINKS = {
   ],
 };
 
+// Guest links:
+
 export default function Navbar() {
   const { user, signOut } = useAuth();
   const { count } = useCart();
   const nav = useNavigate();
 
-  const links = user ? LINKS[user.role] || [] : [{ to: "/shop", label: "Shop" }];
-
+const links = user
+  ? LINKS[user.role] || []
+  : [
+      { to: "/shop", label: "Shop" },
+      { to: "/feed", label: "🎬 Feed" },         // ← NEW
+      { to: "/live", label: "🔴 Live" },
+    ];
   return (
     <header className="top">
       <Link to="/" className="brand2">

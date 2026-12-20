@@ -1,11 +1,11 @@
 import { useRef, useState } from "react";
 
-/* ---------- Shared field helpers ---------- */
-
+/* ---------- Validation ---------- */
 const PHONE_RE = /^(\+?251|0)?9\d{8}$/;
 const MAIL_RE = /^\S+@\S+\.\S+$/;
 const clean = (v) => String(v || "").replace(/[\s-]/g, "");
 
+/* ---------- Shared input ---------- */
 function Field({ label, id, type = "text", value, onChange, error, placeholder, i = 0, autoComplete }) {
   const [show, setShow] = useState(false);
   const isPw = type === "password";
@@ -33,17 +33,14 @@ function Field({ label, id, type = "text", value, onChange, error, placeholder, 
           </button>
         )}
       </div>
-      {error && (
-        <p className="err" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <p className="err" role="alert">{error}</p>}
     </div>
   );
 }
 
-/* ---------- LoginForm ---------- */
-
+/* ============================================================
+   LOGIN FORM
+   ============================================================ */
 export function LoginForm({ api, go, onSuccess }) {
   const [id, setId] = useState("");
   const [password, setPassword] = useState("");
@@ -102,7 +99,16 @@ export function LoginForm({ api, go, onSuccess }) {
           i={3}
           autoComplete="current-password"
         />
-        <div className="row rise" style={{ "--i": 4, display: "flex", justifyContent: "space-between", alignItems: "center", margin: "2px 0 24px" }}>
+        <div
+          className="rise"
+          style={{
+            "--i": 4,
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            margin: "2px 0 24px",
+          }}
+        >
           <label className="chk" style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
             <input type="checkbox" /> Remember me
           </label>
@@ -117,7 +123,11 @@ export function LoginForm({ api, go, onSuccess }) {
             className={`cta ${state}`}
             disabled={state !== "idle"}
           >
-            {state === "loading" ? <i className="spin" /> : state === "done" ? "✓ Welcome back!" : "Login"}
+            {state === "loading"
+              ? <i className="spin" />
+              : state === "done"
+              ? "✓ Welcome back!"
+              : "Login"}
           </button>
         </div>
       </form>
@@ -131,8 +141,9 @@ export function LoginForm({ api, go, onSuccess }) {
   );
 }
 
-/* ---------- ForgotForm ---------- */
-
+/* ============================================================
+   FORGOT FORM — request reset code
+   ============================================================ */
 export function ForgotForm({ api, go, onSuccess }) {
   const [contact, setContact] = useState("");
   const [err, setErr] = useState("");
@@ -148,13 +159,9 @@ export function ForgotForm({ api, go, onSuccess }) {
     }
     setState("loading");
     try {
-      if (api.sendCode) {
-        await api.sendCode(v);
-      }
+      await api.sendCode(v);
       setState("done");
-      setTimeout(() => {
-        onSuccess?.(v);
-      }, 800);
+      setTimeout(() => onSuccess?.(v), 800);
     } catch (e2) {
       setState("idle");
       setErr(e2.message || "Could not send code. Please try again.");
@@ -174,7 +181,15 @@ export function ForgotForm({ api, go, onSuccess }) {
         i={2}
         autoComplete="username"
       />
-      <div className="row rise" style={{ "--i": 4, justifyContent: "center", margin: "2px 0 24px" }}>
+      <div
+        className="rise"
+        style={{
+          "--i": 4,
+          justifyContent: "center",
+          margin: "2px 0 24px",
+          display: "flex",
+        }}
+      >
         <button
           type="button"
           className="link"
@@ -190,20 +205,30 @@ export function ForgotForm({ api, go, onSuccess }) {
           className={`cta ${state}`}
           disabled={state !== "idle"}
         >
-          {state === "loading" ? <i className="spin" /> : state === "done" ? "✓ Code Sent!" : "Send Verification Code"}
+          {state === "loading"
+            ? <i className="spin" />
+            : state === "done"
+            ? "✓ Code Sent!"
+            : "Send Verification Code"}
         </button>
       </div>
     </form>
   );
 }
 
-/* ---------- VerifyForm ---------- */
-
+/* ============================================================
+   VERIFY FORM — verify code + set new password
+   ============================================================ */
 export function VerifyForm({ api, go, contactInfo, onSuccess }) {
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
   const [err, setErr] = useState("");
   const [state, setState] = useState("idle");
+  const [verified, setVerified] = useState(false);
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
   const refs = useRef([]);
+
+  const code = otp.join("");
 
   const setDigit = (i, v) => {
     if (isNaN(v)) return;
@@ -214,39 +239,106 @@ export function VerifyForm({ api, go, contactInfo, onSuccess }) {
   };
 
   const onKey = (i, e) => {
-    if (e.key === "Backspace" && !otp[i] && i > 0) {
-      refs.current[i - 1]?.focus();
-    }
+    if (e.key === "Backspace" && !otp[i] && i > 0) refs.current[i - 1]?.focus();
   };
 
-  const submit = async (e) => {
+  /* Step A: verify code */
+  const verify = async (e) => {
     e.preventDefault();
     setErr("");
-    const code = otp.join("");
-    if (code.length !== 6) {
-      setErr("Enter the full 6-digit code");
-      return;
-    }
+    if (code.length !== 6) return setErr("Enter the full 6-digit code");
     setState("loading");
     try {
-      if (api.verify) {
-        await api.verify({ contact: contactInfo, code });
-      }
-      setState("done");
-      setTimeout(() => onSuccess?.(), 800);
+      await api.verify({ contact: contactInfo, code });
+      setState("idle");
+      setVerified(true);
     } catch (e2) {
       setState("idle");
-      setErr(e2.message || "Invalid code. Please try again.");
+      setErr(e2.message || "Invalid code");
     }
   };
 
+  /* Step B: submit new password */
+  const submitPassword = async (e) => {
+    e.preventDefault();
+    setErr("");
+    if (password.length < 8) return setErr("Password must be at least 8 characters");
+    if (password !== confirm) return setErr("Passwords don't match");
+    setState("loading");
+    try {
+      await api.resetPassword({ contact: contactInfo, code, newPassword: password });
+      setState("done");
+      setTimeout(() => onSuccess?.(), 1000);
+    } catch (e2) {
+      setState("idle");
+      setErr(e2.message || "Reset failed");
+    }
+  };
+
+  /* ---------- Password step ---------- */
+  if (verified) {
+    return (
+      <form onSubmit={submitPassword} noValidate>
+        <div
+          className="rise"
+          style={{
+            textAlign: "center",
+            marginBottom: 24,
+            fontSize: 14,
+            color: "#12b76a",
+            fontWeight: 600,
+          }}
+        >
+          ✓ Code verified — set your new password
+        </div>
+        <Field
+          label="New password"
+          id="reset-pw"
+          type="password"
+          value={password}
+          onChange={setPassword}
+          error=""
+          placeholder="Min 8 characters"
+          i={1}
+          autoComplete="new-password"
+        />
+        <Field
+          label="Confirm password"
+          id="reset-pw-confirm"
+          type="password"
+          value={confirm}
+          onChange={setConfirm}
+          error=""
+          placeholder="Type it again"
+          i={2}
+          autoComplete="new-password"
+        />
+        {err && <p className="err form-err">{err}</p>}
+        <div className="rise" style={{ "--i": 5 }}>
+          <button
+            type="submit"
+            className={`cta ${state}`}
+            disabled={state !== "idle"}
+          >
+            {state === "loading"
+              ? <i className="spin" />
+              : state === "done"
+              ? "✓ Password Reset!"
+              : "Reset Password"}
+          </button>
+        </div>
+      </form>
+    );
+  }
+
+  /* ---------- OTP step ---------- */
   return (
-    <form onSubmit={submit} noValidate>
+    <form onSubmit={verify} noValidate>
       <div
         className="rise"
         style={{ textAlign: "center", marginBottom: 24, fontSize: 14, color: "#666" }}
       >
-        Enter code sent to <strong>{contactInfo || "your phone"}</strong>
+        Enter code sent to <strong>{contactInfo || "your contact"}</strong>
       </div>
       <div className="otp rise">
         {otp.map((d, i) => (
@@ -269,9 +361,9 @@ export function VerifyForm({ api, go, contactInfo, onSuccess }) {
         <button
           type="submit"
           className={`cta ${state}`}
-          disabled={state !== "idle"}
+          disabled={state !== "idle" || code.length !== 6}
         >
-          {state === "loading" ? <i className="spin" /> : state === "done" ? "✓ Verified!" : "Verify Code"}
+          {state === "loading" ? <i className="spin" /> : "Verify Code"}
         </button>
       </div>
       <div className="resend rise">

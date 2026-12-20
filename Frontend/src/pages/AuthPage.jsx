@@ -5,9 +5,9 @@ import { api, homeFor, session } from "../api.js";
 import { useAuth } from "../auth.jsx";
 
 const ROLES = [
-  ["customer", "🛍 Shop"],
-  ["merchant", "🏪 Sell"],
-  ["driver", "🚗 Deliver"],
+  ["customer", "Shop"],
+  ["merchant", "Sell"],
+  ["driver", "Deliver"],
 ];
 
 export default function AuthPage({ initial = "login" }) {
@@ -112,23 +112,42 @@ export default function AuthPage({ initial = "login" }) {
         return user;
       },
 
-      /* Password reset — not implemented in backend yet, but callable */
-      async sendCode(contact) {
-        // TODO: implement when backend adds /auth/forgot-password
-        throw new Error(
-          "Password reset is coming soon. Please contact support@merkato.et for help."
-        );
-      },
+// Inside the adapter useMemo, replace the placeholder methods:
 
-      async verify({ contact, code }) {
-        // TODO: implement when backend adds /auth/verify-otp
-        throw new Error("OTP verification is not available yet.");
-      },
+async sendCode(contact) {
+  const data = await api("/password-reset/request", {
+    method: "POST",
+    body: { contact },
+    skipAuth: true,
+  });
+  // In dev, backend returns devCode — show it so you can test
+  if (data.devCode) {
+    console.log("DEV RESET CODE:", data.devCode);
+  }
+  return data;
+},
 
-      async resend(contact) {
-        // TODO: implement
-        throw new Error("Resend is not available yet.");
-      },
+async verify({ contact, code }) {
+  const data = await api("/password-reset/verify", {
+    method: "POST",
+    body: { contact, code },
+    skipAuth: true,
+  });
+  return data;
+},
+
+async resetPassword({ contact, code, newPassword }) {
+  const data = await api("/password-reset/reset", {
+    method: "POST",
+    body: { contact, code, newPassword },
+    skipAuth: true,
+  });
+  return data;
+},
+
+async resend(contact) {
+  return this.sendCode(contact);
+},
     }),
     [signIn]
   );

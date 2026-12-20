@@ -8,6 +8,8 @@ import kycRoutes from './routes/kycRoutes.js';
 import productRoutes from './routes/productRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
 import orderRoutes from './routes/orderRoutes.js';
+import videoRoutes from './routes/videoRoutes.js';
+import passwordResetRoutes from './routes/passwordResetRoutes.js';
 const app = express();
 
 app.use(helmet({ crossOriginResourcePolicy: false })); 
@@ -16,6 +18,9 @@ app.use(express.json());
 
 app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
 
+
+app.use('/api/videos', videoRoutes);
+app.use('/api/password-reset', passwordResetRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/vehicles', vehicleRoutes);
 app.use('/api/kyc', kycRoutes); 

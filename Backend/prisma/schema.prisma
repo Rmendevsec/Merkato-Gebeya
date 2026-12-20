@@ -53,6 +53,8 @@ model User {
 
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
+  passwordResetTokens PasswordResetToken[]
+
 }
 
 model KYCProfile {
@@ -125,6 +127,7 @@ model MerchantProfile {
   isApproved      Boolean   @default(false)
   orders         Order[] 
   products        Product[]
+  liveStreams LiveStream[]
 }
 
 
@@ -143,6 +146,7 @@ model Product {
   orderItems     OrderItem[]
   createdAt         DateTime        @default(now())
   updatedAt         DateTime        @updatedAt
+  videos Video[]
   
 }
 enum OrderStatus {
@@ -185,3 +189,48 @@ model OrderItem {
   quantity    Int
   price       Float    
   }
+  model Video {
+  id           String   @id @default(uuid())
+  merchantProfileId String
+  merchantProfile  MerchantProfile @relation(fields: [merchantProfileId], references: [id], onDelete: Cascade)
+  title        String
+  description  String?
+  url          String   // YouTube/Vimeo embed URL or direct MP4
+  thumbnailUrl String?
+  productId    String?  // optional — attach video to a product
+  product      Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  views        Int      @default(0)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  @@index([merchantProfileId])
+}
+
+model LiveStream {
+  id                String   @id @default(uuid())
+  merchantProfileId String
+  merchantProfile   MerchantProfile @relation(fields: [merchantProfileId], references: [id], onDelete: Cascade)
+  title             String
+  description       String?
+  streamUrl         String   // HLS/WebRTC/embed URL
+  thumbnailUrl      String?
+  status            String   @default("LIVE")  // LIVE | ENDED
+  startedAt         DateTime @default(now())
+  endedAt           DateTime?
+  viewerCount       Int      @default(0)
+
+  @@index([status])
+  @@index([merchantProfileId])
+}
+
+model PasswordResetToken {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}

@@ -1,3 +1,4 @@
+import VideoFeed from "./pages/VideoFeed.jsx";
 import AdminUsers from "./pages/admin/Users.jsx";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { RequireRole, useAuth } from "./auth.jsx";
@@ -12,6 +13,9 @@ import OrderDetail from "./pages/OrderDetail.jsx";
 import Merchant from "./pages/Merchant.jsx";
 import Driver from "./pages/Driver.jsx";
 import KYCPage from "./pages/KYCPage.jsx";
+import MerchantVideos from "./pages/merchant/Videos.jsx";
+import MerchantLive from "./pages/merchant/Live.jsx";
+import LiveStreams from "./pages/LiveStreams.jsx";
 import AdminDashboard from "./pages/admin/Dashboard.jsx";
 import AdminKYC from "./pages/admin/KYCReview.jsx";
 
@@ -108,6 +112,15 @@ export default function App() {
           }
         />
 
+<Route path="/live" element={<LiveStreams />} />
+
+<Route path="/merchant/videos" element={
+  <RequireRole roles={["MERCHANT"]}><MerchantVideos /></RequireRole>
+} />
+<Route path="/merchant/live" element={
+  <RequireRole roles={["MERCHANT"]}><MerchantLive /></RequireRole>
+} />
+<Route path="/videos" element={<VideoFeed />} /> 
         <Route path="*" element={<Navigate to="/" replace />} />
         <Route
   path="/admin/users"
