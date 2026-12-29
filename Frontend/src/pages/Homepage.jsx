@@ -198,7 +198,7 @@ export default function MerkatoLandingPro() {
       <section id="top" className="hero">
         <h1>Shop anything from<br /><span className="pill">Merkato</span> at your home</h1>
         <p>Find everything you need from Merkato in one place. Order easily and get your items delivered safely to your home.</p>
-        <div className="cta">
+        <div className="ct">
           <button className="btn solid" onClick={() => go("products")}>Shop Now</button>
           <button className="btn line"><a href="http://localhost:5173/auth">Get Started</a></button>
         </div>
@@ -435,7 +435,7 @@ const css = `
 .hero h1{font-weight:500;font-size:clamp(30px,4.4vw,64px);line-height:1.25;letter-spacing:-.02em}
 .pill{display:inline-block;background:var(--o);color:#fff;border-radius:99px;padding:0 .35em;line-height:1.3}
 .hero p{max-width:760px;margin:22px auto 0;color:var(--mut);font-size:clamp(14px,1.45vw,20px);line-height:1.55}
-.cta{display:flex;gap:clamp(14px,2vw,30px);justify-content:center;margin-top:36px;flex-wrap:wrap}
+.ct{display:flex;gap:clamp(14px,2vw,30px);justify-content:center;margin-top:36px;flex-wrap:wrap}
 
 .collage{position:relative;width:min(96.4%,1390px);margin:clamp(40px,6vw,90px) auto 0;aspect-ratio:502/207}
 .ci{position:absolute;border-radius:clamp(10px,1.6vw,24px);overflow:hidden;background:#eee;animation:in .9s cubic-bezier(.2,.8,.2,1) both;transition:transform .35s,box-shadow .35s}
