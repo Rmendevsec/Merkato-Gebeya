@@ -92,24 +92,6 @@ export const getMyVideos = async (req, res) => {
   }
 };
 
-export const deleteVideo = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const video = await prisma.video.findUnique({ where: { id } });
-    if (!video) return res.status(404).json({ message: 'Video not found' });
-
-    // Only uploader or admin can delete
-    if (video.uploaderId !== req.user.id && req.user.role !== 'ADMIN') {
-      return res.status(403).json({ message: 'You can only delete your own videos' });
-    }
-
-    await prisma.video.delete({ where: { id } });
-    res.status(200).json({ message: 'Video deleted' });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: 'Server error deleting video' });
-  }
-};
 
 export const getAllVideos = async (req, res) => {
   try {
