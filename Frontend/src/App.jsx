@@ -5,7 +5,7 @@ import { RequireRole } from "./auth.jsx";
 // Components (Navbar removed: the landing page has its own header, every other page uses the side dock)
 import SideDock from "./components/SideRail.jsx";
 
-import ProfilePage from "./pages/";
+import ProfilePage from "./pages/ProfilePage.jsx";
 import NotificationsPage from "./pages/NotificationsPage.jsx";
 import CustomerDashboard from "./pages/CustomerDashboard.jsx";
 
