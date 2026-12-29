@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-
+import Logo from "../assets/image.png";
 /* ============ DATA — Live images ============ */
 const U = (id, w = 800) => `https://images.unsplash.com/photo-${id}?w=${w}&auto=format&fit=crop`;
 const CATS = [
@@ -105,7 +105,6 @@ const Reveal = ({ as: T = "div", className = "", children, ...p }) => {
   return <T ref={ref} className={`rv ${className}`} {...p}>{children}</T>;
 };
 
-/* ============ APP ============ */
 export default function MerkatoLandingPro() {
   const [cart, setCart] = useState(() => { try { return JSON.parse(localStorage.getItem("mk-cart")) || {}; } catch { return {}; } });
   const [open, setOpen] = useState(false);
@@ -162,8 +161,8 @@ export default function MerkatoLandingPro() {
       {/* NAV */}
       <header className={`nav ${scrolled ? "sc" : ""}`}>
         <a href="#top" className="brand" onClick={(e) => { e.preventDefault(); go("top"); }}>
-          <img src="/logo.png" alt="Merkato Logo" className="logo-img" />
-          Merkato
+          <img src={Logo} alt="Merkato Logo" className="logo-img" />
+          
         </a>
         <nav className={`links ${menu ? "show" : ""}`}>
           {[["Home", "top"], ["Categories", "cats"], ["Products", "products"], ["How it works", "how"], ["New", "new"],["Videos", "videos"]].map(([l, id]) => (
@@ -174,7 +173,7 @@ export default function MerkatoLandingPro() {
           <button className="cartbtn" onClick={() => setOpen(true)} aria-label={`Open cart, ${count} items`}>
             <Ic d={I.cart} />{count > 0 && <b key={count} className="badge">{count}</b>}
           </button>
-          <button className="btn solid sm hide-m" onClick={() => go("newsletter")}>Register</button>
+          <button className="btn solid sm hide-m"> <a href="http://localhost:5173/auth">Register</a></button>
           <button className="burger" onClick={() => setMenu(!menu)} aria-label="Menu"><Ic d={menu ? I.x : I.menu} /></button>
         </div>
       </header>
@@ -201,7 +200,7 @@ export default function MerkatoLandingPro() {
         <p>Find everything you need from Merkato in one place. Order easily and get your items delivered safely to your home.</p>
         <div className="cta">
           <button className="btn solid" onClick={() => go("products")}>Shop Now</button>
-          <button className="btn line" onClick={() => go("how")}>Get Started</button>
+          <button className="btn line"><a href="http://localhost:5173/auth">Get Started</a></button>
         </div>
       </section>
 
@@ -333,8 +332,8 @@ export default function MerkatoLandingPro() {
         <div className="cols2">
           <div className="fb">
             <div className="brand">
-              <img src="/logo.png" alt="Merkato Logo" className="logo-img" />
-              Merkato
+              {/* <img src={Logo} alt="Merkato Logo" className="logo-img" /> */}
+              
             </div>
             <p>Your one-stop marketplace for Ethiopian and international products, delivered safely to your home.</p>
             <div className="soc">{SOCIAL.map(([n, d]) => <a key={n} href="#" aria-label={n} onClick={(e) => e.preventDefault()}><Ic d={d} s={18} /></a>)}</div>
@@ -399,7 +398,7 @@ const css = `
 .nav{position:sticky;top:0;z-index:60;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:14px clamp(16px,4vw,56px);transition:.3s}
 .nav.sc{background:rgba(255,255,255,.82);backdrop-filter:blur(14px);box-shadow:0 1px 0 var(--ln)}
 .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;letter-spacing:-.02em}
-.logo-img{width:34px;height:34px;border-radius:11px;object-fit:contain}
+.logo-img{width:80px;border-radius:11px;object-fit:contain}
 .links{display:flex;gap:clamp(18px,3vw,44px);font-weight:500;font-size:15px}
 .links a{position:relative;padding:4px 0;color:#344054}
 .links a::after{content:"";position:absolute;left:0;bottom:-2px;height:2px;width:100%;background:var(--o);transform:scaleX(0);transform-origin:left;transition:transform .25s}
