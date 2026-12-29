@@ -200,7 +200,7 @@ export default function RegisterFlow({ api, role = "customer", go, onSuccess }) 
               autoComplete="new-password"
             />
             <TextField
-              label="Email (optional)"
+              label="Email"
               type="email"
               value={vals.email}
               onChange={(v) => setV("email", v)}

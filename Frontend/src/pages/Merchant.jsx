@@ -145,9 +145,7 @@ export default function Merchant() {
       {tab === "orders" && (
         <Card>
           <p className="muted">
-            Order inbox coming soon. For now, orders appear in the admin panel or via
-            notifications. Ask your backend admin to expose{" "}
-            <code>GET /orders/merchant-orders</code>.
+            Order inbox coming soon. 
           </p>
         </Card>
       )}
