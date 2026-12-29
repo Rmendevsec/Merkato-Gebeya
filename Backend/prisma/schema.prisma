@@ -52,6 +52,12 @@ model User {
   createdAt           DateTime             @default(now())
   updatedAt           DateTime             @updatedAt
   passwordResetTokens PasswordResetToken[]
+    videos         Video[]
+  addresses      Address[]
+  wishlist       Wishlist[]
+  reviews        Review[]
+  notifications  Notification[]
+  payoutRequests PayoutRequest[]
 }
 
 model KYCProfile {
@@ -125,6 +131,7 @@ model MerchantProfile {
   products      Product[]
   liveStreams   LiveStream[]
   videos        Video[]
+  reviews Review[]
 }
 
 model Product {
@@ -143,6 +150,8 @@ model Product {
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
   videos      Video[]
+    wishlist Wishlist[]
+  reviews  Review[]
 }
 
 enum OrderStatus {
@@ -173,6 +182,7 @@ model Order {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  reviews Review[]
 }
 
 model OrderItem {
@@ -187,22 +197,7 @@ model OrderItem {
   price    Float
 }
 
-model Video {
-  id                String          @id @default(uuid())
-  merchantProfileId String
-  merchantProfile   MerchantProfile @relation(fields: [merchantProfileId], references: [id], onDelete: Cascade)
-  title             String
-  description       String?
-  url               String // YouTube/Vimeo embed URL or direct MP4
-  thumbnailUrl      String?
-  productId         String? // optional — attach video to a product
-  product           Product?        @relation(fields: [productId], references: [id], onDelete: SetNull)
-  views             Int             @default(0)
-  isActive          Boolean         @default(true)
-  createdAt         DateTime        @default(now())
 
-  @@index([merchantProfileId])
-}
 
 model LiveStream {
   id                String          @id @default(uuid())
@@ -243,4 +238,105 @@ model LiveChatMessage {
   createdAt DateTime   @default(now())
 
   @@index([streamId, createdAt])
+}
+
+
+
+model Video {
+  id                String          @id @default(uuid())
+  uploaderId        String?
+  uploader          User?           @relation(fields: [uploaderId], references: [id], onDelete: Cascade)
+  uploaderRole      String          @default("MERCHANT")
+  merchantProfileId String?
+  merchantProfile   MerchantProfile? @relation(fields: [merchantProfileId], references: [id], onDelete: Cascade)
+  title             String
+  description       String?
+  url               String
+  thumbnailUrl      String?
+  productId         String?
+  product           Product?        @relation(fields: [productId], references: [id], onDelete: SetNull)
+  views             Int             @default(0)
+  isActive          Boolean         @default(true)
+  createdAt         DateTime        @default(now())
+
+  @@index([merchantProfileId])
+  @@index([uploaderId])
+  @@index([uploaderRole])
+}
+
+
+model Address {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label       String   @default("Home")
+  fullAddress String
+  landmark    String?
+  phone       String?
+  isDefault   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Wishlist {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, productId])
+  @@index([userId])
+}
+
+model Review {
+  id                String          @id @default(uuid())
+  customerId        String
+  customer          User            @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  productId         String?
+  product           Product?        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  merchantProfileId String?
+  merchantProfile   MerchantProfile? @relation(fields: [merchantProfileId], references: [id], onDelete: Cascade)
+  orderId           String?
+  order             Order?          @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  rating            Int
+  comment           String?
+  createdAt         DateTime        @default(now())
+
+  @@index([productId])
+  @@index([merchantProfileId])
+  @@index([customerId])
+}
+
+model PayoutRequest {
+  id              String    @id @default(uuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amount          Float
+  method          String
+  accountNumber   String
+  accountName     String?
+  status          String    @default("PENDING")
+  rejectionReason String?
+  createdAt       DateTime  @default(now())
+  processedAt     DateTime?
+
+  @@index([userId])
+  @@index([status])
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  title     String
+  message   String
+  link      String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, isRead])
 }

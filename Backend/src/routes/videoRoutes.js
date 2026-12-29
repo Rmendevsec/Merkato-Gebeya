@@ -30,10 +30,12 @@ router.post('/live/:id/leave', leaveLive);
 /* ---------- Authenticated ---------- */
 router.post('/live/:id/chat', protect, postLiveChat);
 
+/* ---------- Customers + Merchants ---------- */
+router.post('/', protect, authorize('CUSTOMER', 'MERCHANT'), createVideo);
+router.get('/my-videos', protect, authorize('CUSTOMER', 'MERCHANT'), getMyVideos);
+router.delete('/:id', protect, authorize('CUSTOMER', 'MERCHANT', 'ADMIN'), deleteVideo);
+
 /* ---------- Merchant only ---------- */
-router.post('/', protect, authorize('MERCHANT'), createVideo);
-router.get('/my-videos', protect, authorize('MERCHANT'), getMyVideos);
-router.delete('/:id', protect, authorize('MERCHANT'), deleteVideo);
 router.post('/live/start', protect, authorize('MERCHANT'), startLive);
 router.patch('/live/:id/end', protect, authorize('MERCHANT'), endLive);
 

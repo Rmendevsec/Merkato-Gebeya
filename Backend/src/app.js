@@ -10,6 +10,11 @@ import adminRoutes from './routes/adminRoutes.js';
 import orderRoutes from './routes/orderRoutes.js';
 import videoRoutes from './routes/videoRoutes.js';
 import passwordResetRoutes from './routes/passwordResetRoutes.js';
+import profileRoutes from './routes/profileRoutes.js';
+import customerRoutes from './routes/customerRoutes.js';
+import payoutRoutes from './routes/payoutRoutes.js';
+import notificationRoutes from './routes/notificationRoutes.js';
+
 const app = express();
 
 app.use(helmet({ crossOriginResourcePolicy: false })); 
@@ -35,7 +40,10 @@ app.use((err, req, res, next) => {
   console.error(err.stack);
   res.status(500).json({ message: 'Something went wrong on the server' });
 });
-
+app.use('/api/profile', profileRoutes);
+app.use('/api/customer', customerRoutes);
+app.use('/api/payouts', payoutRoutes);
+app.use('/api/notifications', notificationRoutes);
 app.use((err, req, res, next) => {
   if (err instanceof multer.MulterError) {
     console.error("Multer Error:", err);

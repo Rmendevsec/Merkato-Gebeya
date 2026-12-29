@@ -28,23 +28,38 @@ const getMerchantProfile = async (userId) => {
 };
 
 /* ---------- VIDEOS ---------- */
-
 export const createVideo = async (req, res) => {
   try {
-    const profile = await getMerchantProfile(req.user.id);
     const data = videoSchema.parse(req.body);
+    const role = req.user.role;
 
-    // If productId provided, verify ownership
+    if (role !== 'CUSTOMER' && role !== 'MERCHANT') {
+      return res.status(403).json({ message: 'Only customers and merchants can upload videos' });
+    }
+
+    // If merchant, verify KYC approved and get profile
+    let merchantProfileId = null;
+    if (role === 'MERCHANT') {
+      const profile = await prisma.merchantProfile.findUnique({ where: { userId: req.user.id } });
+      if (!profile) return res.status(404).json({ message: 'Merchant profile not found' });
+      if (!profile.isApproved) return res.status(403).json({ message: 'Complete KYC before posting videos' });
+      merchantProfileId = profile.id;
+    }
+
+    // If productId provided, verify it exists
     if (data.productId) {
       const product = await prisma.product.findUnique({ where: { id: data.productId } });
-      if (!product || product.merchantProfileId !== profile.id) {
+      if (!product) return res.status(404).json({ message: 'Product not found' });
+      if (role === 'MERCHANT' && product.merchantProfileId !== merchantProfileId) {
         return res.status(403).json({ message: 'You can only link videos to your own products' });
       }
     }
 
     const video = await prisma.video.create({
       data: {
-        merchantProfileId: profile.id,
+        uploaderId: req.user.id,
+        uploaderRole: role,
+        merchantProfileId,
         title: data.title,
         description: data.description,
         url: data.url,
@@ -58,7 +73,6 @@ export const createVideo = async (req, res) => {
     if (error instanceof z.ZodError) {
       return res.status(400).json({ message: 'Validation error', details: error.errors });
     }
-    if (error.status) return res.status(error.status).json({ message: error.message });
     console.error(error);
     res.status(500).json({ message: 'Server error creating video' });
   }
@@ -66,19 +80,34 @@ export const createVideo = async (req, res) => {
 
 export const getMyVideos = async (req, res) => {
   try {
-    const profile = await prisma.merchantProfile.findUnique({ where: { userId: req.user.id } });
-    if (!profile) return res.status(404).json({ message: 'Merchant profile not found' });
-
     const videos = await prisma.video.findMany({
-      where: { merchantProfileId: profile.id },
+      where: { uploaderId: req.user.id },
       include: { product: { select: { id: true, name: true } } },
       orderBy: { createdAt: 'desc' },
     });
-
     res.status(200).json({ count: videos.length, videos });
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: 'Server error fetching videos' });
+  }
+};
+
+export const deleteVideo = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const video = await prisma.video.findUnique({ where: { id } });
+    if (!video) return res.status(404).json({ message: 'Video not found' });
+
+    // Only uploader or admin can delete
+    if (video.uploaderId !== req.user.id && req.user.role !== 'ADMIN') {
+      return res.status(403).json({ message: 'You can only delete your own videos' });
+    }
+
+    await prisma.video.delete({ where: { id } });
+    res.status(200).json({ message: 'Video deleted' });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: 'Server error deleting video' });
   }
 };
 
