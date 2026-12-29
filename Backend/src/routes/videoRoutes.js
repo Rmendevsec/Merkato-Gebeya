@@ -5,20 +5,32 @@ import {
   getMyVideos,
   getAllVideos,
   deleteVideo,
+  incrementVideoView,
   startLive,
   endLive,
   getLiveStreams,
   getStreamById,
+  joinLive,
+  leaveLive,
+  getLiveChat,
+  postLiveChat,
 } from '../controllers/videoController.js';
 
 const router = express.Router();
 
-/* Public */
+/* ---------- Public ---------- */
 router.get('/all', getAllVideos);
 router.get('/live', getLiveStreams);
 router.get('/live/:id', getStreamById);
+router.get('/live/:id/chat', getLiveChat);
+router.post('/:id/view', incrementVideoView);
+router.post('/live/:id/join', joinLive);
+router.post('/live/:id/leave', leaveLive);
 
-/* Merchant only */
+/* ---------- Authenticated ---------- */
+router.post('/live/:id/chat', protect, postLiveChat);
+
+/* ---------- Merchant only ---------- */
 router.post('/', protect, authorize('MERCHANT'), createVideo);
 router.get('/my-videos', protect, authorize('MERCHANT'), getMyVideos);
 router.delete('/:id', protect, authorize('MERCHANT'), deleteVideo);

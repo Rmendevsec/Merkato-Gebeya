@@ -218,6 +218,7 @@ model LiveStream {
   viewerCount       Int             @default(0)
 
   @@index([status])
+  chatMessages LiveChatMessage[]
   @@index([merchantProfileId])
 }
 
@@ -231,4 +232,15 @@ model PasswordResetToken {
   createdAt DateTime  @default(now())
 
   @@index([userId])
+}
+model LiveChatMessage {
+  id        String     @id @default(uuid())
+  streamId  String
+  stream    LiveStream @relation(fields: [streamId], references: [id], onDelete: Cascade)
+  userId    String
+  userName  String
+  message   String
+  createdAt DateTime   @default(now())
+
+  @@index([streamId, createdAt])
 }

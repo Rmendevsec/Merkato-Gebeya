@@ -1,3 +1,4 @@
+import LiveWatch from "./pages/LiveWatch.jsx";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { RequireRole } from "./auth.jsx";
 
@@ -47,7 +48,8 @@ export default function App() {
         <Route path="/merchant/live" element={guard(["MERCHANT"], <MerchantLive />)} />
         <Route path="/driver" element={guard(["DRIVER"], <Driver />)} />
         <Route path="/kyc" element={guard(["DRIVER", "MERCHANT"], <KYCPage />)} />
-
+<Route path="/live" element={<LiveStreams />} />
+<Route path="/live/:id" element={<LiveWatch />} />
         <Route path="/admin" element={guard(["ADMIN"], <AdminDashboard />)} />
         <Route path="/admin/kyc" element={guard(["ADMIN"], <AdminKYC />)} />
         <Route path="/admin/users" element={guard(["ADMIN"], <AdminUsers />)} />

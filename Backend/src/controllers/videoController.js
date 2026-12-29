@@ -200,22 +200,148 @@ export const getLiveStreams = async (req, res) => {
   }
 };
 
+export const incrementVideoView = async (req, res) => {
+  try {
+    const { id } = req.params;
+    await prisma.video.update({
+      where: { id },
+      data: { views: { increment: 1 } },
+    });
+    res.status(200).json({ ok: true });
+  } catch (error) {
+    // Silent fail — don't block UI
+    res.status(200).json({ ok: false });
+  }
+};
+
+/* ---------- LIVE VIEWER TRACKING ---------- */
+
+export const joinLive = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const stream = await prisma.liveStream.findUnique({ where: { id } });
+    if (!stream || stream.status !== 'LIVE') {
+      return res.status(404).json({ message: 'Stream not live' });
+    }
+    await prisma.liveStream.update({
+      where: { id },
+      data: { viewerCount: { increment: 1 } },
+    });
+    res.status(200).json({ ok: true });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+export const leaveLive = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const stream = await prisma.liveStream.findUnique({ where: { id } });
+    if (!stream) return res.status(200).json({ ok: false });
+
+    await prisma.liveStream.update({
+      where: { id },
+      data: { viewerCount: { decrement: 1 } },
+    }).catch(() => {});
+    res.status(200).json({ ok: true });
+  } catch (error) {
+    res.status(200).json({ ok: false });
+  }
+};
+
+/* ---------- LIVE CHAT ---------- */
+
+export const getLiveChat = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const messages = await prisma.liveChatMessage.findMany({
+      where: { streamId: id },
+      orderBy: { createdAt: 'asc' },
+      take: 100,
+    });
+    res.status(200).json({ count: messages.length, messages });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: 'Server error loading chat' });
+  }
+};
+
+export const postLiveChat = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { message } = req.body || {};
+
+    if (!message || !message.trim()) {
+      return res.status(400).json({ message: 'Message is required' });
+    }
+    if (message.length > 500) {
+      return res.status(400).json({ message: 'Message too long (max 500)' });
+    }
+
+    const stream = await prisma.liveStream.findUnique({ where: { id } });
+    if (!stream) return res.status(404).json({ message: 'Stream not found' });
+    if (stream.status !== 'LIVE') {
+      return res.status(400).json({ message: 'Stream has ended' });
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: req.user.id },
+      select: { phone: true, role: true },
+    });
+
+    const userName = user?.phone
+      ? `${user.role === 'MERCHANT' ? 'Seller ' : ''}${user.phone.slice(-4)}`
+      : 'Guest';
+
+    const created = await prisma.liveChatMessage.create({
+      data: {
+        streamId: id,
+        userId: req.user.id,
+        userName,
+        message: message.trim(),
+      },
+    });
+
+    res.status(201).json({ message: 'Sent', chat: created });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: 'Server error sending chat' });
+  }
+};
+
+/* ---------- ENHANCED getStreamById with merchant products ---------- */
+
 export const getStreamById = async (req, res) => {
   try {
     const { id } = req.params;
     const stream = await prisma.liveStream.findUnique({
       where: { id },
-      include: { merchantProfile: { select: { storeName: true } } },
+      include: {
+        merchantProfile: {
+          select: {
+            id: true,
+            storeName: true,
+            rating: true,
+            products: {
+              where: { isActive: true, stock: { gt: 0 } },
+              take: 12,
+              select: {
+                id: true,
+                name: true,
+                price: true,
+                imageUrl: true,
+                stock: true,
+                category: true,
+              },
+              orderBy: { createdAt: 'desc' },
+            },
+          },
+        },
+      },
     });
-    if (!stream) return res.status(404).json({ message: 'Stream not found' });
 
-    // Increment viewer count if still live
-    if (stream.status === 'LIVE') {
-      await prisma.liveStream.update({
-        where: { id },
-        data: { viewerCount: { increment: 1 } },
-      });
-    }
+    if (!stream) return res.status(404).json({ message: 'Stream not found' });
 
     res.status(200).json(stream);
   } catch (error) {

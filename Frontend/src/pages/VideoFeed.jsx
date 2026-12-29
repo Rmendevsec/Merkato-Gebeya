@@ -1,15 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { api, money } from "../api.js";
+import { useNavigate } from "react-router-dom";
+import { api, money, uploadUrl } from "../api.js";
 import { useCart } from "../cart.jsx";
 import { useAuth } from "../auth.jsx";
-import { useNavigate } from "react-router-dom";
 
-/* ---------- Helpers ---------- */
+/* ---------- URL classifier ---------- */
 
-/**
- * Detect if a URL is YouTube/Vimeo (iframe embed) or a direct MP4 (native <video>).
- * If it needs an iframe, extract an embeddable URL.
- */
 function classifyUrl(url) {
   if (!url) return { type: "unknown", src: url };
 
@@ -17,7 +13,8 @@ function classifyUrl(url) {
   if (yt) {
     return {
       type: "iframe",
-      src: `https://www.youtube.com/embed/${yt[1]}?autoplay=1&mute=1&playsinline=1&loop=1&playlist=${yt[1]}`,
+      provider: "youtube",
+      src: `https://www.youtube.com/embed/${yt[1]}?autoplay=1&mute=1&playsinline=1&loop=1&playlist=${yt[1]}&controls=0&modestbranding=1&rel=0`,
     };
   }
 
@@ -25,6 +22,7 @@ function classifyUrl(url) {
   if (vimeo) {
     return {
       type: "iframe",
+      provider: "vimeo",
       src: `https://player.vimeo.com/video/${vimeo[1]}?autoplay=1&muted=1&loop=1`,
     };
   }
@@ -33,12 +31,43 @@ function classifyUrl(url) {
     return { type: "video", src: url };
   }
 
-  return { type: "iframe", src: url };
+  return { type: "iframe", provider: "generic", src: url };
+}
+
+/* ---------- Iframe control via postMessage ---------- */
+
+function pauseIframe(iframe, provider) {
+  if (!iframe?.contentWindow) return;
+  try {
+    if (provider === "youtube") {
+      iframe.contentWindow.postMessage(
+        JSON.stringify({ event: "command", func: "pauseVideo", args: "" }),
+        "*"
+      );
+    } else if (provider === "vimeo") {
+      iframe.contentWindow.postMessage(JSON.stringify({ method: "pause" }), "*");
+    }
+  } catch {}
+}
+
+function playIframe(iframe, provider) {
+  if (!iframe?.contentWindow) return;
+  try {
+    if (provider === "youtube") {
+      iframe.contentWindow.postMessage(
+        JSON.stringify({ event: "command", func: "playVideo", args: "" }),
+        "*"
+      );
+    } else if (provider === "vimeo") {
+      iframe.contentWindow.postMessage(JSON.stringify({ method: "play" }), "*");
+    }
+  } catch {}
 }
 
 /* ============================================================
-   MAIN VIDEO FEED
+   MAIN FEED
    ============================================================ */
+
 export default function VideoFeed() {
   const { data, err } = useFeedData();
   const [videos, setVideos] = useState([]);
@@ -51,31 +80,31 @@ export default function VideoFeed() {
   const nav = useNavigate();
 
   const feedRef = useRef(null);
-  const videoRefs = useRef([]);
 
   useEffect(() => {
     if (data?.videos) setVideos(data.videos);
   }, [data]);
 
-  /* IntersectionObserver — detect which card is visible */
   useEffect(() => {
     const root = feedRef.current;
-    if (!root) return;
+    if (!root || videos.length === 0) return;
 
     const obs = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
           const idx = Number(entry.target.dataset.index);
           const el = entry.target;
-          const media = el.querySelector("video, iframe");
+          const video = el.querySelector("video");
+          const iframe = el.querySelector("iframe");
+          const provider = el.dataset.provider;
 
           if (entry.isIntersecting && entry.intersectionRatio > 0.6) {
             setActiveIndex(idx);
-            if (media?.tagName === "VIDEO") {
-              media.play().catch(() => {});
-            }
-          } else if (media?.tagName === "VIDEO") {
-            media.pause();
+            if (video) video.play().catch(() => {});
+            if (iframe) playIframe(iframe, provider);
+          } else {
+            if (video) video.pause();
+            if (iframe) pauseIframe(iframe, provider);
           }
         });
       },
@@ -106,7 +135,13 @@ export default function VideoFeed() {
     const error = cart.add(product);
     if (error) return flash(error);
 
-    flash(`✓ ${product.name} added to cart`);
+    flash(`${product.name} added to cart`);
+  };
+
+  const handleViewProduct = (video) => {
+    if (video.product?.id) {
+      nav(`/shop?product=${video.product.id}`);
+    }
   };
 
   if (err) {
@@ -128,8 +163,8 @@ export default function VideoFeed() {
   if (videos.length === 0) {
     return (
       <main className="wrap">
-        <h1>Videos</h1>
-        <p className="muted pad">No videos yet. Merchants are still preparing content!</p>
+        <h1>Video Feed</h1>
+        <p className="muted pad">No videos yet. Merchants are still preparing content.</p>
       </main>
     );
   }
@@ -146,7 +181,7 @@ export default function VideoFeed() {
             muted={muted}
             onToggleMute={() => setMuted((m) => !m)}
             onAddToCart={() => handleAddToCart(v)}
-            videoRef={(el) => (videoRefs.current[i] = el)}
+            onViewProduct={() => handleViewProduct(v)}
           />
         ))}
       </div>
@@ -157,8 +192,9 @@ export default function VideoFeed() {
 }
 
 /* ============================================================
-   DATA HOOK — fetches feed, exposes loading + error
+   DATA HOOK
    ============================================================ */
+
 function useFeedData() {
   const [data, setData] = useState(null);
   const [err, setErr] = useState("");
@@ -178,15 +214,32 @@ function useFeedData() {
 }
 
 /* ============================================================
-   SINGLE VIDEO CARD
+   VIDEO CARD
    ============================================================ */
-function VideoCard({ video, index, isActive, muted, onToggleMute, onAddToCart, videoRef }) {
+
+function VideoCard({ video, index, isActive, muted, onToggleMute, onAddToCart, onViewProduct }) {
   const media = classifyUrl(video.url);
   const product = video.product;
   const [liked, setLiked] = useState(false);
+  const videoRef = useRef(null);
+  const iframeRef = useRef(null);
+  const viewedRef = useRef(false);
+
+  /* Increment view count once per session per video */
+  useEffect(() => {
+    if (!isActive || viewedRef.current || !video.id) return;
+    viewedRef.current = true;
+    api(`/videos/${video.id}/view`, { method: "POST", skipAuth: true }).catch(() => {});
+  }, [isActive, video.id]);
+
+  const imgSrc = product?.imageUrl
+    ? product.imageUrl.startsWith("http")
+      ? product.imageUrl
+      : uploadUrl(product.imageUrl)
+    : null;
 
   return (
-    <section className="feed-card" data-index={index}>
+    <section className="feed-card" data-index={index} data-provider={media.provider}>
       <div className="feed-media">
         {media.type === "video" ? (
           <video
@@ -205,6 +258,7 @@ function VideoCard({ video, index, isActive, muted, onToggleMute, onAddToCart, v
           />
         ) : (
           <iframe
+            ref={iframeRef}
             src={media.src}
             className="feed-video"
             title={video.title}
@@ -214,7 +268,7 @@ function VideoCard({ video, index, isActive, muted, onToggleMute, onAddToCart, v
           />
         )}
 
-        {/* Mute / unmute button — only for native <video> */}
+        {/* Mute button — only for native <video> */}
         {media.type === "video" && (
           <button
             className="feed-mute"
@@ -235,9 +289,10 @@ function VideoCard({ video, index, isActive, muted, onToggleMute, onAddToCart, v
             {video.description && (
               <p className="feed-desc">{video.description}</p>
             )}
+            <span className="feed-views">{video.views || 0} views</span>
           </div>
 
-          {/* Side action rail */}
+          {/* Side actions */}
           <div className="feed-actions">
             <button
               className={`feed-action ${liked ? "liked" : ""}`}
@@ -260,21 +315,32 @@ function VideoCard({ video, index, isActive, muted, onToggleMute, onAddToCart, v
             )}
           </div>
 
-          {/* Product card (bottom) */}
+          {/* Product card at bottom */}
           {product && (
-            <div className="feed-product">
+            <button
+              className="feed-product"
+              onClick={onViewProduct}
+              aria-label={`View ${product.name}`}
+            >
+              {imgSrc && (
+                <div className="feed-product-img">
+                  <img src={imgSrc} alt={product.name} />
+                </div>
+              )}
               <div className="feed-product-info">
                 <strong>{product.name}</strong>
                 <span className="feed-price">{money(product.price)}</span>
               </div>
-              <button
+              <span
                 className="feed-product-add"
-                onClick={onAddToCart}
-                disabled={product.stock <= 0}
+                role="button"
+                tabIndex={0}
+                onClick={(e) => { e.stopPropagation(); onAddToCart(); }}
+                onKeyDown={(e) => { if (e.key === "Enter") { e.stopPropagation(); onAddToCart(); } }}
               >
                 {product.stock <= 0 ? "Out" : "+ Cart"}
-              </button>
-            </div>
+              </span>
+            </button>
           )}
         </div>
       </div>
