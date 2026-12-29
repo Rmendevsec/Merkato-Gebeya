@@ -1,36 +1,54 @@
 import React from "react";
 import { NavLink, useLocation } from "react-router-dom";
 
+const Icon = ({ d, size = 20 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={d} />
+  </svg>
+);
+
 const ITEMS = [
-  ["/", "Home", "⌂"],
-  ["/shop", "Shop", "🛍️"],
-  ["/feed", "Feed", "🎬"],
-  ["/live", "Live", "🔴"],
+  ["/", "Home", "M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"],
+  ["/shop", "Shop", "M3 9l2-6h14l2 6M3 9v11a1 1 0 001 1h16a1 1 0 001-1V9M9 9v6h6V9"],
+  ["/feed", "Feed", "M8 5v14l11-7L8 5z"],
+  ["/live", "Live", "M12 12a2 2 0 100 0M12 8a4 4 0 010 8M8.5 5.5a7 7 0 010 13M15.5 5.5a7 7 0 000 13"],
 ];
-// Dashboards have their own layouts, so the dock stays out of them.
+
 const HIDE = ["/auth", "/merchant", "/driver", "/admin", "/kyc"];
 
-export default function SideDock({ side = "left" }) {   // side="right" moves it to the right edge
+export default function SideDock({ side = "left" }) {
   const { pathname } = useLocation();
   if (HIDE.some((p) => pathname.startsWith(p))) return null;
+
   return (
     <nav className={`dock ${side}`} aria-label="Quick navigation">
       <style>{css}</style>
       {ITEMS.map(([to, label, icon]) => (
-        <NavLink key={to} to={to} end={to === "/"} className={({ isActive }) => `dk ${isActive ? "on" : ""} ${label === "Live" ? "live" : ""}`}>
-          <span className="ic" aria-hidden="true">{icon}</span><span className="lb">{label}</span>
+        <NavLink
+          key={to}
+          to={to}
+          end={to === "/"}
+          className={({ isActive }) => `dk ${isActive ? "on" : ""} ${label === "Live" ? "live" : ""}`}
+        >
+          <span className="ic"><Icon d={icon} size={19} /></span>
+          <span className="lb">{label}</span>
         </NavLink>
       ))}
-      <NavLink to="/auth" className="dk"><span className="ic" aria-hidden="true">👤</span><span className="lb">Account</span></NavLink>
+      <NavLink to="/auth" className="dk">
+        <span className="ic"><Icon d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 11a4 4 0 100-8 4 4 0 000 8z" size={19} /></span>
+        <span className="lb">Account</span>
+      </NavLink>
     </nav>
   );
 }
 
 const css = `
 .dock{position:fixed;top:50%;z-index:200;transform:translateY(-50%);display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:99px;background:rgba(14,14,20,.72);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.1);box-shadow:0 20px 50px -16px rgba(0,0,0,.6);font-family:'Space Grotesk',system-ui,sans-serif}
-.dock.left{left:14px}.dock.right{right:14px;align-items:flex-end}
+.dock.left{left:14px}
+.dock.right{right:14px;align-items:flex-end}
 .dk{position:relative;display:flex;align-items:center;gap:10px;height:48px;min-width:48px;border-radius:99px;padding:0 13px;color:#cfd3df;text-decoration:none;font-weight:600;font-size:14px;overflow:hidden;transition:background .25s,color .25s,padding .3s}
-.dk .ic{font-size:19px;line-height:1;flex:none}
+.dk .ic{display:grid;place-items:center;flex:none}
 .dk .lb{max-width:0;opacity:0;white-space:nowrap;transition:max-width .35s cubic-bezier(.2,.8,.2,1),opacity .25s}
 .dk:hover,.dk:focus-visible{background:rgba(255,255,255,.1);color:#fff;padding-right:18px}
 .dk:hover .lb,.dk:focus-visible .lb{max-width:90px;opacity:1}
@@ -41,7 +59,9 @@ const css = `
   body{padding-bottom:84px}
   .dock,.dock.right{top:auto;bottom:12px;left:50%;right:auto;transform:translateX(-50%);flex-direction:row;align-items:center;border-radius:22px;gap:2px;padding:6px}
   .dk{flex-direction:column;gap:2px;height:56px;min-width:60px;border-radius:16px;padding:6px 8px;justify-content:center}
-  .dk .lb{max-width:none;opacity:1;font-size:11px}.dk:hover{padding-right:8px}.dk.live::after{top:6px;right:16px}
+  .dk .lb{max-width:none;opacity:1;font-size:11px}
+  .dk:hover{padding-right:8px}
+  .dk.live::after{top:6px;right:16px}
 }
 @media(prefers-reduced-motion:reduce){.dk.live::after{animation:none}}
 `;
