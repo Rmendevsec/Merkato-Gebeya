@@ -4,9 +4,11 @@ import { RequireRole } from "./auth.jsx";
 
 // Components (Navbar removed: the landing page has its own header, every other page uses the side dock)
 import SideDock from "./components/SideRail.jsx";
-import ProfilePage from "./pages/ProfilePage.jsx";
+
+import ProfilePage from "./pages/";
 import NotificationsPage from "./pages/NotificationsPage.jsx";
 import CustomerDashboard from "./pages/CustomerDashboard.jsx";
+
 import Home from "./pages/Homepage.jsx";
 import AuthPage from "./pages/AuthPage.jsx";
 import Shop from "./pages/Shop.jsx";
@@ -55,7 +57,21 @@ export default function App() {
         <Route path="/admin" element={guard(["ADMIN"], <AdminDashboard />)} />
         <Route path="/admin/kyc" element={guard(["ADMIN"], <AdminKYC />)} />
         <Route path="/admin/users" element={guard(["ADMIN"], <AdminUsers />)} />
-
+<Route path="/profile" element={
+  <RequireRole roles={["CUSTOMER", "MERCHANT", "DRIVER", "ADMIN"]}>
+    <ProfilePage />
+  </RequireRole>
+} />
+<Route path="/notifications" element={
+  <RequireRole roles={["CUSTOMER", "MERCHANT", "DRIVER", "ADMIN"]}>
+    <NotificationsPage />
+  </RequireRole>
+} />
+<Route path="/customer" element={
+  <RequireRole roles={["CUSTOMER"]}>
+    <CustomerDashboard />
+  </RequireRole>
+} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </>
