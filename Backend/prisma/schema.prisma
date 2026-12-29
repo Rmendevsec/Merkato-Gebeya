@@ -7,7 +7,6 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-
 enum Role {
   CUSTOMER
   DRIVER
@@ -35,202 +34,201 @@ enum DriverLevel {
   PLATINUM
 }
 
-
 model User {
-  id            String    @id @default(uuid())
-  email         String?   @unique
-  phone         String    @unique
-  passwordHash  String
-  role          Role      @default(CUSTOMER)
-  isVerified    Boolean   @default(false)
-  
-  kycProfile    KYCProfile?
-  vehicles      Vehicle[]
-  driverProfile DriverProfile?
+  id           String  @id @default(uuid())
+  email        String? @unique
+  phone        String  @unique
+  passwordHash String
+  role         Role    @default(CUSTOMER)
+  isVerified   Boolean @default(false)
+
+  kycProfile      KYCProfile?
+  vehicles        Vehicle[]
+  driverProfile   DriverProfile?
   merchantProfile MerchantProfile?
-  customerOrders Order[]  @relation("CustomerOrders")
-  driverOrders   Order[]  @relation("DriverOrders")
+  customerOrders  Order[]          @relation("CustomerOrders")
+  driverOrders    Order[]          @relation("DriverOrders")
 
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
   passwordResetTokens PasswordResetToken[]
-
 }
 
 model KYCProfile {
-  id                  String     @id @default(uuid())
-  userId              String     @unique
-  user                User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
-  fullName            String
-  nationalIdNumber    String     @unique
-  nationalIdImageUrl  String
-  
-  emergencyContactName     String
-  emergencyContactPhone    String
-  emergencyContactAddress  String
-  
-  tradeLicenseUrl     String?
-  tinNumber           String?    @unique
-  storeAddress        String?
-  storeNumber         String?
-  
-  drivingLicenseUrl   String?
-  
-  status              KYCStatus @default(PENDING)
-  ocrVerified         Boolean   @default(false)
-  rejectionReason     String?
-  
-  createdAt           DateTime   @default(now())
-  updatedAt           DateTime   @updatedAt
+  id     String @id @default(uuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  fullName           String
+  nationalIdNumber   String @unique
+  nationalIdImageUrl String
+
+  emergencyContactName    String
+  emergencyContactPhone   String
+  emergencyContactAddress String
+
+  tradeLicenseUrl String?
+  tinNumber       String? @unique
+  storeAddress    String?
+  storeNumber     String?
+
+  drivingLicenseUrl String?
+
+  status          KYCStatus @default(PENDING)
+  ocrVerified     Boolean   @default(false)
+  rejectionReason String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 model Vehicle {
-  id            String      @id @default(uuid())
-  driverId      String
-  driver        User        @relation(fields: [driverId], references: [id], onDelete: Cascade)
-  
+  id       String @id @default(uuid())
+  driverId String
+  driver   User   @relation(fields: [driverId], references: [id], onDelete: Cascade)
+
   type          VehicleType
   plateNumber   String      @unique
   make          String
   model         String
   year          Int
   chassisNumber String?
-  
-  createdAt     DateTime    @default(now())
+
+  createdAt DateTime @default(now())
 }
 
 model DriverProfile {
-  id                String      @id @default(uuid())
-  userId            String      @unique
-  user              User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
-  level             DriverLevel @default(BRONZE)
-  rating            Float       @default(5.0)
-  totalDeliveries   Int         @default(0)
-  walletBalance     Float       @default(0.0)
-  isOnline          Boolean     @default(false)
-  
-  currentLatitude   Float?
-  currentLongitude  Float?
-}
+  id     String @id @default(uuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  level           DriverLevel @default(BRONZE)
+  rating          Float       @default(5.0)
+  totalDeliveries Int         @default(0)
+  walletBalance   Float       @default(0.0)
+  isOnline        Boolean     @default(false)
+
+  currentLatitude  Float?
+  currentLongitude Float?
+}
 
 model MerchantProfile {
-  id              String    @id @default(uuid())
-  userId          String    @unique
-  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
-  storeName       String
-  rating          Float     @default(5.0)
-  walletBalance   Float     @default(0.0)
-  isApproved      Boolean   @default(false)
-  orders         Order[] 
-  products        Product[]
-  liveStreams LiveStream[]
-}
+  id     String @id @default(uuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  storeName     String
+  rating        Float        @default(5.0)
+  walletBalance Float        @default(0.0)
+  isApproved    Boolean      @default(false)
+  orders        Order[]
+  products      Product[]
+  liveStreams   LiveStream[]
+  videos        Video[]
+}
 
 model Product {
   id                String          @id @default(uuid())
   merchantProfileId String
   merchantProfile   MerchantProfile @relation(fields: [merchantProfileId], references: [id], onDelete: Cascade)
-  
-  name              String
-  description       String?
-  price             Float
-  stock             Int             @default(0)
-  imageUrl          String?
-  category          String?        
-  isActive          Boolean         @default(true)
-  orderItems     OrderItem[]
-  createdAt         DateTime        @default(now())
-  updatedAt         DateTime        @updatedAt
-  videos Video[]
-  
+
+  name        String
+  description String?
+  price       Float
+  stock       Int         @default(0)
+  imageUrl    String?
+  category    String?
+  isActive    Boolean     @default(true)
+  orderItems  OrderItem[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  videos      Video[]
 }
+
 enum OrderStatus {
-  PENDING    
-  ACCEPTED     
-  PICKED_UP   
-  DELIVERED    
-  CANCELLED  
+  PENDING
+  ACCEPTED
+  PICKED_UP
+  DELIVERED
+  CANCELLED
 }
+
 model Order {
-  id                String          @id @default(uuid())
-  customerId        String
-  customer          User            @relation("CustomerOrders", fields: [customerId], references: [id])
-  
+  id         String @id @default(uuid())
+  customerId String
+  customer   User   @relation("CustomerOrders", fields: [customerId], references: [id])
+
   merchantProfileId String
   merchantProfile   MerchantProfile @relation(fields: [merchantProfileId], references: [id])
-  
-  driverId          String?
-  driver            User?           @relation("DriverOrders", fields: [driverId], references: [id])
-  
-  status            OrderStatus     @default(PENDING)
-  totalAmount       Float
-  deliveryAddress   String
-  deliveryFee       Float           @default(50.0) 
-  
-  items             OrderItem[]
-  
-  createdAt         DateTime        @default(now())
-  updatedAt         DateTime        @updatedAt
+
+  driverId String?
+  driver   User?   @relation("DriverOrders", fields: [driverId], references: [id])
+
+  status          OrderStatus @default(PENDING)
+  totalAmount     Float
+  deliveryAddress String
+  deliveryFee     Float       @default(50.0)
+
+  items OrderItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 model OrderItem {
-  id          String   @id @default(uuid())
-  orderId     String
-  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  
-  productId   String
-  product     Product  @relation(fields: [productId], references: [id])
-  
-  quantity    Int
-  price       Float    
-  }
-  model Video {
-  id           String   @id @default(uuid())
+  id      String @id @default(uuid())
+  orderId String
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+
+  quantity Int
+  price    Float
+}
+
+model Video {
+  id                String          @id @default(uuid())
   merchantProfileId String
-  merchantProfile  MerchantProfile @relation(fields: [merchantProfileId], references: [id], onDelete: Cascade)
-  title        String
-  description  String?
-  url          String   // YouTube/Vimeo embed URL or direct MP4
-  thumbnailUrl String?
-  productId    String?  // optional — attach video to a product
-  product      Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
-  views        Int      @default(0)
-  isActive     Boolean  @default(true)
-  createdAt    DateTime @default(now())
+  merchantProfile   MerchantProfile @relation(fields: [merchantProfileId], references: [id], onDelete: Cascade)
+  title             String
+  description       String?
+  url               String // YouTube/Vimeo embed URL or direct MP4
+  thumbnailUrl      String?
+  productId         String? // optional — attach video to a product
+  product           Product?        @relation(fields: [productId], references: [id], onDelete: SetNull)
+  views             Int             @default(0)
+  isActive          Boolean         @default(true)
+  createdAt         DateTime        @default(now())
 
   @@index([merchantProfileId])
 }
 
 model LiveStream {
-  id                String   @id @default(uuid())
+  id                String          @id @default(uuid())
   merchantProfileId String
   merchantProfile   MerchantProfile @relation(fields: [merchantProfileId], references: [id], onDelete: Cascade)
   title             String
   description       String?
-  streamUrl         String   // HLS/WebRTC/embed URL
+  streamUrl         String // HLS/WebRTC/embed URL
   thumbnailUrl      String?
-  status            String   @default("LIVE")  // LIVE | ENDED
-  startedAt         DateTime @default(now())
+  status            String          @default("LIVE") // LIVE | ENDED
+  startedAt         DateTime        @default(now())
   endedAt           DateTime?
-  viewerCount       Int      @default(0)
+  viewerCount       Int             @default(0)
 
   @@index([status])
   @@index([merchantProfileId])
 }
 
 model PasswordResetToken {
-  id        String   @id @default(uuid())
+  id        String    @id @default(uuid())
   userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  tokenHash String   @unique
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
   expiresAt DateTime
   usedAt    DateTime?
-  createdAt DateTime @default(now())
+  createdAt DateTime  @default(now())
 
   @@index([userId])
 }
