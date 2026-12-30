@@ -1,3 +1,4 @@
+import AccountMenu from "../../components/AccountMenu.jsx";
 import { useState } from "react";
 import { api, uploadUrl } from "../../api.js";
 import { Badge, Btn, Card, Msg, useLoad } from "../../ui.jsx";
@@ -34,7 +35,18 @@ export default function AdminKYC() {
 
   return (
     <main className="wrap">
-      <h1>KYC Review Queue</h1>
+      <header style={{
+  display: "flex", justifyContent: "space-between",
+  alignItems: "center", marginBottom: 24, gap: 12, flexWrap: "wrap",
+}}>
+  <div>
+    <h1 style={{ margin: 0 }}>KYC Review Queue</h1>
+    <p className="muted small" style={{ margin: "4px 0 0" }}>
+      Approve or reject pending verifications
+    </p>
+  </div>
+  <AccountMenu />
+</header>
       <Msg err={err || err2} ok={msg} />
 
       {!data && !err && (
