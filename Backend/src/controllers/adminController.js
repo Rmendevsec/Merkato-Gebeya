@@ -295,3 +295,190 @@ export const deleteUser = async (req, res) => {
     res.status(500).json({ message: 'Server error deleting user' });
   }
 };
+/* ---------- PLATFORM STATS ---------- */
+
+export const getAdminStats = async (req, res) => {
+  try {
+    const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const since7d = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+
+    const [
+      totalUsers,
+      totalProducts,
+      totalOrders,
+      pendingKYC,
+      pendingPayouts,
+      revenue,
+      todayOrders,
+      todayRevenue,
+      weekOrders,
+      weekRevenue,
+      recentOrders,
+      usersByRole,
+      ordersByStatus,
+    ] = await Promise.all([
+      prisma.user.count(),
+      prisma.product.count({ where: { isActive: true } }),
+      prisma.order.count(),
+      prisma.kYCProfile.count({ where: { status: 'PENDING' } }),
+      prisma.payoutRequest.count({ where: { status: 'PENDING' } }),
+      prisma.order.aggregate({
+        where: { status: 'DELIVERED' },
+        _sum: { totalAmount: true },
+      }),
+      prisma.order.count({ where: { createdAt: { gte: since24h } } }),
+      prisma.order.aggregate({
+        where: { status: 'DELIVERED', createdAt: { gte: since24h } },
+        _sum: { totalAmount: true },
+      }),
+      prisma.order.count({ where: { createdAt: { gte: since7d } } }),
+      prisma.order.aggregate({
+        where: { status: 'DELIVERED', createdAt: { gte: since7d } },
+        _sum: { totalAmount: true },
+      }),
+      prisma.order.findMany({
+        take: 5,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          customer: { select: { phone: true } },
+          merchantProfile: { select: { storeName: true } },
+        },
+      }),
+      prisma.user.groupBy({ by: ['role'], _count: true }),
+      prisma.order.groupBy({ by: ['status'], _count: true }),
+    ]);
+
+    res.json({
+      users: {
+        total: totalUsers,
+        byRole: Object.fromEntries(usersByRole.map((r) => [r.role, r._count])),
+      },
+      products: totalProducts,
+      orders: {
+        total: totalOrders,
+        today: todayOrders,
+        week: weekOrders,
+        byStatus: Object.fromEntries(ordersByStatus.map((r) => [r.status, r._count])),
+      },
+      revenue: {
+        total: revenue._sum.totalAmount || 0,
+        today: todayRevenue._sum.totalAmount || 0,
+        week: weekRevenue._sum.totalAmount || 0,
+      },
+      pendingKYC,
+      pendingPayouts,
+      recentOrders,
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: 'Server error fetching stats' });
+  }
+};
+
+/* ---------- ALL ORDERS ---------- */
+
+export const getAllOrders = async (req, res) => {
+  try {
+    const { status, search } = req.query;
+    const where = {};
+    if (status && status !== 'ALL') where.status = status;
+
+    const orders = await prisma.order.findMany({
+      where,
+      include: {
+        customer: { select: { phone: true, email: true } },
+        merchantProfile: { select: { storeName: true } },
+        driver: { select: { phone: true } },
+        items: {
+          include: { product: { select: { name: true } } },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+
+    const filtered = search
+      ? orders.filter(
+          (o) =>
+            o.id.toLowerCase().includes(search.toLowerCase()) ||
+            (o.customer?.phone || '').includes(search) ||
+            (o.merchantProfile?.storeName || '').toLowerCase().includes(search.toLowerCase())
+        )
+      : orders;
+
+    res.json({ count: filtered.length, orders: filtered });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: 'Server error fetching orders' });
+  }
+};
+
+/* ---------- PAYOUTS ---------- */
+
+export const getAllPayouts = async (req, res) => {
+  try {
+    const payouts = await prisma.payoutRequest.findMany({
+      include: {
+        user: { select: { phone: true, email: true, role: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    res.json({ count: payouts.length, payouts });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: 'Server error fetching payouts' });
+  }
+};
+
+export const processPayout = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status, rejectionReason } = req.body || {};
+
+    if (!['APPROVED', 'REJECTED'].includes(status)) {
+      return res.status(400).json({ message: 'Invalid status' });
+    }
+    if (status === 'REJECTED' && !rejectionReason?.trim()) {
+      return res.status(400).json({ message: 'Rejection reason required' });
+    }
+
+    const payout = await prisma.payoutRequest.findUnique({
+      where: { id },
+      include: { user: { select: { role: true } } },
+    });
+    if (!payout) return res.status(404).json({ message: 'Payout not found' });
+    if (payout.status !== 'PENDING') {
+      return res.status(400).json({ message: 'Already processed' });
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.payoutRequest.update({
+        where: { id },
+        data: {
+          status,
+          rejectionReason: status === 'REJECTED' ? rejectionReason.trim() : null,
+          processedAt: new Date(),
+        },
+      });
+
+      if (status === 'APPROVED') {
+        if (payout.user.role === 'DRIVER') {
+          await tx.driverProfile.update({
+            where: { userId: payout.userId },
+            data: { walletBalance: { decrement: payout.amount } },
+          });
+        } else if (payout.user.role === 'MERCHANT') {
+          await tx.merchantProfile.update({
+            where: { userId: payout.userId },
+            data: { walletBalance: { decrement: payout.amount } },
+          });
+        }
+      }
+    });
+
+    res.json({ message: `Payout ${status.toLowerCase()}` });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: 'Server error processing payout' });
+  }
+};
