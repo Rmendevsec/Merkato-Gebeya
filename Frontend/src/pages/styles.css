@@ -632,4 +632,51 @@
   .live-watch { padding: 16px 12px 40px; }
   .live-player { border-radius: 14px; }
   .live-chat { border-radius: 14px; }
+}/* Feed — new additions */
+.feed-progress {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.15);
+  z-index: 3;
+}
+.feed-progress-bar {
+  height: 100%;
+  background: #FC5207;
+  transition: width 0.2s linear;
+}
+
+.feed-heart-pop {
+  position: absolute;
+  pointer-events: none;
+  z-index: 5;
+  transform: translate(-50%, -50%);
+  animation: feedHeartPop 0.7s ease-out both;
+}
+.feed-heart-pop svg {
+  filter: drop-shadow(0 4px 16px rgba(239, 68, 68, 0.7));
+}
+@keyframes feedHeartPop {
+  0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
+  30%  { opacity: 1; transform: translate(-50%, -50%) scale(1.3); }
+  60%  { transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.4); }
+}
+
+.feed-product-img {
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #f0f1f3;
+  flex-shrink: 0;
+}
+.feed-product-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.feed-action.liked small {
+  color: #FC5207;
 }

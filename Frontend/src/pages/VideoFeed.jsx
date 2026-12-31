@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, money, uploadUrl } from "../api.js";
 import { useCart } from "../cart.jsx";
 import { useAuth } from "../auth.jsx";
 
-/* ---------- URL classifier ---------- */
 
 function classifyUrl(url) {
   if (!url) return { type: "unknown", src: url };
@@ -122,7 +121,7 @@ export default function VideoFeed() {
 
   const handleAddToCart = (video) => {
     const product = video.product;
-    if (!product) return flash("No product attached to this video");
+    if (!product) return flash("No product attached");
 
     if (!user) {
       flash("Login to add to cart");
@@ -134,13 +133,22 @@ export default function VideoFeed() {
 
     const error = cart.add(product);
     if (error) return flash(error);
-
     flash(`${product.name} added to cart`);
   };
 
-  const handleViewProduct = (video) => {
-    if (video.product?.id) {
-      nav(`/shop?product=${video.product.id}`);
+  const handleShare = async (video) => {
+    const url = `${window.location.origin}/feed?v=${video.id}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: video.title, url });
+        return;
+      } catch {}
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      flash("Link copied");
+    } catch {
+      flash("Could not share");
     }
   };
 
@@ -181,7 +189,7 @@ export default function VideoFeed() {
             muted={muted}
             onToggleMute={() => setMuted((m) => !m)}
             onAddToCart={() => handleAddToCart(v)}
-            onViewProduct={() => handleViewProduct(v)}
+            onShare={() => handleShare(v)}
           />
         ))}
       </div>
@@ -213,37 +221,76 @@ function useFeedData() {
   return { data, err };
 }
 
-/* ============================================================
-   VIDEO CARD
-   ============================================================ */
 
-function VideoCard({ video, index, isActive, muted, onToggleMute, onAddToCart, onViewProduct }) {
+function VideoCard({ video, index, isActive, muted, onToggleMute, onAddToCart, onShare }) {
   const media = classifyUrl(video.url);
   const product = video.product;
-  const [liked, setLiked] = useState(false);
-  const videoRef = useRef(null);
-  const iframeRef = useRef(null);
-  const viewedRef = useRef(false);
 
-  /* Increment view count once per session per video */
+  const [liked, setLiked] = useState(false);
+  const [likeCount, setLikeCount] = useState(() => {
+    let h = 0;
+    for (let i = 0; i < video.id.length; i++) {
+      h = ((h << 5) - h) + video.id.charCodeAt(i);
+    }
+    return Math.abs(h) % 480 + 12;
+  });
+  const [progress, setProgress] = useState(0);
+  const [heartPop, setHeartPop] = useState(null);
+
+  const lastTap = useRef(0);
+  const viewed = useRef(false);
+  const videoEl = useRef(null);
+
   useEffect(() => {
-    if (!isActive || viewedRef.current || !video.id) return;
-    viewedRef.current = true;
+    if (!isActive || viewed.current || !video.id) return;
+    viewed.current = true;
     api(`/videos/${video.id}/view`, { method: "POST", skipAuth: true }).catch(() => {});
   }, [isActive, video.id]);
 
-  const imgSrc = product?.imageUrl
-    ? product.imageUrl.startsWith("http")
-      ? product.imageUrl
-      : uploadUrl(product.imageUrl)
-    : null;
+  const onTimeUpdate = (e) => {
+    const v = e.currentTarget;
+    if (v.duration && isFinite(v.duration)) {
+      setProgress((v.currentTime / v.duration) * 100);
+    }
+  };
+
+  const toggleLike = (e) => {
+    e?.stopPropagation?.();
+    if (liked) {
+      setLiked(false);
+      setLikeCount((c) => Math.max(0, c - 1));
+    } else {
+      setLiked(true);
+      setLikeCount((c) => c + 1);
+    }
+  };
+
+  const handleMediaTap = (e) => {
+    const now = Date.now();
+    const isDoubleTap = now - lastTap.current < 300;
+    lastTap.current = now;
+
+    if (isDoubleTap) {
+      if (!liked) {
+        setLiked(true);
+        setLikeCount((c) => c + 1);
+      }
+      setHeartPop({ x: e.clientX, y: e.clientY });
+      setTimeout(() => setHeartPop(null), 700);
+    } else if (videoEl.current) {
+      if (videoEl.current.paused) videoEl.current.play();
+      else videoEl.current.pause();
+    }
+  };
+
+  const imgSrc = product?.imageUrl ? uploadUrl(product.imageUrl) : null;
 
   return (
     <section className="feed-card" data-index={index} data-provider={media.provider}>
       <div className="feed-media">
         {media.type === "video" ? (
           <video
-            ref={videoRef}
+            ref={videoEl}
             src={media.src}
             className="feed-video"
             loop
@@ -251,14 +298,11 @@ function VideoCard({ video, index, isActive, muted, onToggleMute, onAddToCart, o
             playsInline
             preload="metadata"
             poster={video.thumbnailUrl || undefined}
-            onClick={(e) => {
-              const el = e.currentTarget;
-              if (el.paused) el.play(); else el.pause();
-            }}
+            onTimeUpdate={onTimeUpdate}
+            onClick={handleMediaTap}
           />
         ) : (
           <iframe
-            ref={iframeRef}
             src={media.src}
             className="feed-video"
             title={video.title}
@@ -268,15 +312,35 @@ function VideoCard({ video, index, isActive, muted, onToggleMute, onAddToCart, o
           />
         )}
 
-        {/* Mute button — only for native <video> */}
+        {/* Progress bar */}
+        {media.type === "video" && (
+          <div className="feed-progress">
+            <div className="feed-progress-bar" style={{ width: `${progress}%` }} />
+          </div>
+        )}
+
+        {/* Mute button */}
         {media.type === "video" && (
           <button
             className="feed-mute"
-            onClick={onToggleMute}
+            onClick={(e) => { e.stopPropagation(); onToggleMute(); }}
             aria-label={muted ? "Unmute" : "Mute"}
           >
             {muted ? "🔇" : "🔊"}
           </button>
+        )}
+
+        {/* Double-tap heart */}
+        {heartPop && (
+          <div
+            className="feed-heart-pop"
+            style={{ left: heartPop.x, top: heartPop.y }}
+            aria-hidden="true"
+          >
+            <svg width="88" height="88" viewBox="0 0 24 24" fill="#fff" stroke="none">
+              <path d="M12 20s-7-4.4-7-10a4 4 0 017-2.5A4 4 0 0119 10c0 5.6-7 10-7 10z" />
+            </svg>
+          </div>
         )}
 
         {/* Overlay */}
@@ -292,36 +356,39 @@ function VideoCard({ video, index, isActive, muted, onToggleMute, onAddToCart, o
             <span className="feed-views">{video.views || 0} views</span>
           </div>
 
-          {/* Side actions */}
           <div className="feed-actions">
             <button
               className={`feed-action ${liked ? "liked" : ""}`}
-              onClick={() => setLiked((l) => !l)}
+              onClick={toggleLike}
               aria-label="Like"
             >
               <span>{liked ? "❤️" : "🤍"}</span>
-              <small>{liked ? "Liked" : "Like"}</small>
+              <small>{likeCount}</small>
+            </button>
+
+            <button
+              className="feed-action"
+              onClick={(e) => { e.stopPropagation(); onShare(); }}
+              aria-label="Share"
+            >
+              <span>↗</span>
+              <small>Share</small>
             </button>
 
             {product && (
               <button
                 className="feed-action feed-cart"
-                onClick={onAddToCart}
+                onClick={(e) => { e.stopPropagation(); onAddToCart(); }}
                 aria-label={`Add ${product.name} to cart`}
               >
                 <span>🛒</span>
-                <small>Add</small>
+                <small>Buy</small>
               </button>
             )}
           </div>
 
-          {/* Product card at bottom */}
           {product && (
-            <button
-              className="feed-product"
-              onClick={onViewProduct}
-              aria-label={`View ${product.name}`}
-            >
+            <div className="feed-product" onClick={(e) => e.stopPropagation()}>
               {imgSrc && (
                 <div className="feed-product-img">
                   <img src={imgSrc} alt={product.name} />
@@ -331,16 +398,14 @@ function VideoCard({ video, index, isActive, muted, onToggleMute, onAddToCart, o
                 <strong>{product.name}</strong>
                 <span className="feed-price">{money(product.price)}</span>
               </div>
-              <span
+              <button
                 className="feed-product-add"
-                role="button"
-                tabIndex={0}
-                onClick={(e) => { e.stopPropagation(); onAddToCart(); }}
-                onKeyDown={(e) => { if (e.key === "Enter") { e.stopPropagation(); onAddToCart(); } }}
+                onClick={onAddToCart}
+                disabled={product.stock <= 0}
               >
                 {product.stock <= 0 ? "Out" : "+ Cart"}
-              </span>
-            </button>
+              </button>
+            </div>
           )}
         </div>
       </div>
