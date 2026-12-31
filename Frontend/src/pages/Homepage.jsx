@@ -174,10 +174,10 @@ export default function MerkatoLandingPro() {
           ))}
         </nav>
       <div className="acts">
-  <button className="ib" onClick={() => setOpen(true)} aria-label={`Cart, ${count} items`}>
-    <Icon d={ICONS.cart} size={18} />
-    {count > 0 && <i key={count}>{count}</i>}
-  </button>
+ <button className="ib" onClick={() => setOpen(true)} aria-label={`Cart, ${count} items`}>
+  <Ic d={I.cart} s={18} />
+  {count > 0 && <i key={count}>{count}</i>}
+</button>
 
   {user ? (
     <>
