@@ -217,10 +217,12 @@ export default function MerkatoLandingPro() {
       <section id="top" className="hero">
         <h1>Shop anything from<br /><span className="pill">Merkato</span> at your home</h1>
         <p>Find everything you need from Merkato in one place. Order easily and get your items delivered safely to your home.</p>
-        <div className="ct">
-          <button className="btn solid" onClick={() => go("products")}>Shop Now</button>
-          <button className="btn line"><a href="http://localhost:5173/auth">Get Started</a></button>
-        </div>
+<div className="ct">
+  <button className="btn solid" onClick={() => go("products")}>Shop Now</button>
+  <Link to={user ? homeFor(user.role) : "/auth"} className="btn line">
+    {user ? "Go to Dashboard" : "Get Started"}
+  </Link>
+</div>
       </section>
 
       <div className="collage">
