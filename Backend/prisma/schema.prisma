@@ -138,7 +138,10 @@ model Product {
   id                String          @id @default(uuid())
   merchantProfileId String
   merchantProfile   MerchantProfile @relation(fields: [merchantProfileId], references: [id], onDelete: Cascade)
-
+  brand     String?
+  condition String  @default("NEW")
+  oldPrice  Float?
+  views     Int     @default(0)
   name        String
   description String?
   price       Float
@@ -150,7 +153,7 @@ model Product {
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
   videos      Video[]
-    wishlist Wishlist[]
+  wishlist Wishlist[]
   reviews  Review[]
 }
 
