@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import Logo from "../assets/image.png";
 import { useAuth } from "../auth.jsx";
 import { api, money, uploadUrl, homeFor } from "../api.js";
-/* ============ DATA — Live images ============ */
+
 const U = (id, w = 800) => `https://images.unsplash.com/photo-${id}?w=${w}&auto=format&fit=crop`;
 const CATS = [
   ["Electronics", [U("1498049794561-7780e7231661", 400)]],
