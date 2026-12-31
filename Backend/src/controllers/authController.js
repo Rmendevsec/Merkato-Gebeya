@@ -14,7 +14,7 @@ const loginSchema = z.object({
   password: z.string(),
 });
 
-const generateTokens = (userId) => {
+export const generateTokens = (userId) => {
   const accessToken = jwt.sign({ id: userId }, process.env.JWT_ACCESS_SECRET, { expiresIn: '15m' });
   const refreshToken = jwt.sign({ id: userId }, process.env.JWT_REFRESH_SECRET, { expiresIn: '7d' });
   return { accessToken, refreshToken };
@@ -124,4 +124,47 @@ export const loginUser = async (req, res) => {
 
 export const getMe = async (req, res) => {
   res.status(200).json({ user: req.user });
+};
+export const refreshToken = async (req, res) => {
+  try {
+    const { refreshToken: token } = req.body || {};
+    if (!token) {
+      return res.status(400).json({ message: 'Refresh token required' });
+    }
+
+    let decoded;
+    try {
+      decoded = jwt.verify(token, process.env.JWT_REFRESH_SECRET);
+    } catch (err) {
+      if (err.name === 'TokenExpiredError') {
+        return res.status(401).json({
+          message: 'Refresh token expired. Please log in again.',
+          code: 'REFRESH_EXPIRED',
+        });
+      }
+      return res.status(401).json({ message: 'Invalid refresh token' });
+    }
+
+    const user = await prisma.user.findUnique({ where: { id: decoded.id } });
+    if (!user) {
+      return res.status(401).json({ message: 'User not found' });
+    }
+
+    // Issue a fresh pair (this is refresh token rotation)
+    const tokens = generateTokens(user.id);
+
+    res.status(200).json({
+      ...tokens,
+      user: {
+        id: user.id,
+        phone: user.phone,
+        email: user.email,
+        role: user.role,
+        isVerified: user.isVerified,
+      },
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: 'Server error refreshing token' });
+  }
 };
