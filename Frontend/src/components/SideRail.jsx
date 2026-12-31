@@ -1,5 +1,6 @@
-import React from "react";
 import { NavLink, useLocation } from "react-router-dom";
+import { useAuth } from "../auth.jsx";
+import { homeFor } from "../api.js";
 
 const Icon = ({ d, size = 20 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -18,26 +19,61 @@ const ITEMS = [
 const HIDE = ["/auth", "/merchant", "/driver", "/admin", "/kyc"];
 
 export default function SideDock({ side = "left" }) {
+  const { user } = useAuth();
   const { pathname } = useLocation();
+
   if (HIDE.some((p) => pathname.startsWith(p))) return null;
+
+  // Customers → their dashboard; others → their home route
+  const accountTo = user
+    ? (user.role === "CUSTOMER" ? "/customer" : homeFor(user.role))
+    : "/auth";
+
+  const accountLabel = user ? "Account" : "Login";
 
   return (
     <nav className={`dock ${side}`} aria-label="Quick navigation">
       <style>{css}</style>
+
       {ITEMS.map(([to, label, icon]) => (
         <NavLink
           key={to}
           to={to}
           end={to === "/"}
-          className={({ isActive }) => `dk ${isActive ? "on" : ""} ${label === "Live" ? "live" : ""}`}
+          className={({ isActive }) =>
+            `dk ${isActive ? "on" : ""} ${label === "Live" ? "live" : ""}`
+          }
         >
           <span className="ic"><Icon d={icon} size={19} /></span>
           <span className="lb">{label}</span>
         </NavLink>
       ))}
-      <NavLink to="/auth" className="dk">
-        <span className="ic"><Icon d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 11a4 4 0 100-8 4 4 0 000 8z" size={19} /></span>
-        <span className="lb">Account</span>
+
+      <NavLink to={accountTo} className="dk">
+        <span className="ic">
+          {user ? (
+            <span style={{
+              width: 22,
+              height: 22,
+              borderRadius: "50%",
+              background: "linear-gradient(135deg, #FC5207, #e44700)",
+              color: "#fff",
+              display: "grid",
+              placeItems: "center",
+              fontWeight: 800,
+              fontSize: 10,
+              letterSpacing: 0.3,
+            }}>
+              {(user.phone || "U").slice(-2).toUpperCase()}
+            </span>
+          ) : (
+            <Icon
+              d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 11a4 4 0 100-8 4 4 0 000 8z"
+              size={19}
+            />
+          )}
+        </span>
+        <span className="lb">{accountLabel}</span>
       </NavLink>
     </nav>
   );
