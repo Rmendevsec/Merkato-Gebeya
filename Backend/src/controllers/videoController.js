@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import path from 'path';
+import fs from 'fs';
 import prisma from '../config/db.js';
 
 /* ---------- Schemas ---------- */
@@ -27,28 +29,73 @@ const getMerchantProfile = async (userId) => {
   return profile;
 };
 
-/* ---------- VIDEOS ---------- */
 export const createVideo = async (req, res) => {
   try {
-    const data = videoSchema.parse(req.body);
     const role = req.user.role;
+    const isMultipart = req.is('multipart/form-data');
+
+    // If multipart: form fields are strings, file is in req.file
+    // If JSON: body is already parsed
+    const body = isMultipart
+      ? {
+          title: req.body?.title,
+          description: req.body?.description,
+          url: req.body?.url,
+          thumbnailUrl: req.body?.thumbnailUrl,
+          productId: req.body?.productId || undefined,
+        }
+      : req.body || {};
+
+    // Determine the video URL — either from file upload or provided URL
+    let videoUrl = body.url;
+    if (req.file) {
+      // Store relative path — served by express static at /uploads
+      videoUrl = `/uploads/videos/${req.file.filename}`;
+    }
+
+    if (!videoUrl) {
+      return res.status(400).json({
+        message: 'Either provide a video URL or upload a video file',
+      });
+    }
+
+    // Validate title at minimum
+    if (!body.title || body.title.trim().length < 2) {
+      return res.status(400).json({ message: 'Title is required (min 2 characters)' });
+    }
+
+    // Validate that either it's a valid URL or it's our upload path
+    const isUploadPath = videoUrl.startsWith('/uploads/');
+    if (!isUploadPath) {
+      try {
+        new URL(videoUrl);
+      } catch {
+        return res.status(400).json({
+          message: 'Video URL must be a valid URL or an uploaded file',
+        });
+      }
+    }
 
     if (role !== 'CUSTOMER' && role !== 'MERCHANT') {
       return res.status(403).json({ message: 'Only customers and merchants can upload videos' });
     }
 
-    // If merchant, verify KYC approved and get profile
+    // Merchant KYC check
     let merchantProfileId = null;
     if (role === 'MERCHANT') {
-      const profile = await prisma.merchantProfile.findUnique({ where: { userId: req.user.id } });
+      const profile = await prisma.merchantProfile.findUnique({
+        where: { userId: req.user.id },
+      });
       if (!profile) return res.status(404).json({ message: 'Merchant profile not found' });
-      if (!profile.isApproved) return res.status(403).json({ message: 'Complete KYC before posting videos' });
+      if (!profile.isApproved) {
+        return res.status(403).json({ message: 'Complete KYC before posting videos' });
+      }
       merchantProfileId = profile.id;
     }
 
-    // If productId provided, verify it exists
-    if (data.productId) {
-      const product = await prisma.product.findUnique({ where: { id: data.productId } });
+    // Optional product link
+    if (body.productId) {
+      const product = await prisma.product.findUnique({ where: { id: body.productId } });
       if (!product) return res.status(404).json({ message: 'Product not found' });
       if (role === 'MERCHANT' && product.merchantProfileId !== merchantProfileId) {
         return res.status(403).json({ message: 'You can only link videos to your own products' });
@@ -60,18 +107,21 @@ export const createVideo = async (req, res) => {
         uploaderId: req.user.id,
         uploaderRole: role,
         merchantProfileId,
-        title: data.title,
-        description: data.description,
-        url: data.url,
-        thumbnailUrl: data.thumbnailUrl || null,
-        productId: data.productId || null,
+        title: body.title.trim(),
+        description: body.description?.trim() || null,
+        url: videoUrl,
+        thumbnailUrl: body.thumbnailUrl?.trim() || null,
+        productId: body.productId || null,
       },
     });
 
-    res.status(201).json({ message: 'Video added', video });
+    res.status(201).json({ message: 'Video uploaded', video });
   } catch (error) {
     if (error instanceof z.ZodError) {
       return res.status(400).json({ message: 'Validation error', details: error.errors });
+    }
+    if (error.code === 'LIMIT_FILE_SIZE') {
+      return res.status(400).json({ message: 'Video too large (max 100 MB)' });
     }
     console.error(error);
     res.status(500).json({ message: 'Server error creating video' });
@@ -124,12 +174,17 @@ export const getAllVideos = async (req, res) => {
 export const deleteVideo = async (req, res) => {
   try {
     const { id } = req.params;
-    const profile = await prisma.merchantProfile.findUnique({ where: { userId: req.user.id } });
-    if (!profile) return res.status(404).json({ message: 'Merchant profile not found' });
-
     const video = await prisma.video.findUnique({ where: { id } });
-    if (!video || video.merchantProfileId !== profile.id) {
-      return res.status(404).json({ message: 'Video not found' });
+    if (!video) return res.status(404).json({ message: 'Video not found' });
+
+    if (video.uploaderId !== req.user.id && req.user.role !== 'ADMIN') {
+      return res.status(403).json({ message: 'You can only delete your own videos' });
+    }
+
+    // Clean up uploaded file if it's a local file
+    if (video.url?.startsWith('/uploads/videos/')) {
+      const filePath = path.join(process.cwd(), video.url);
+      fs.promises.unlink(filePath).catch(() => {}); // silent fail if missing
     }
 
     await prisma.video.delete({ where: { id } });
