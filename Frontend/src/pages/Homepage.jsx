@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Logo from "../assets/image.png";
+import { useAuth } from "../auth.jsx";
+import { api, money, uploadUrl, homeFor } from "../api.js";
 /* ============ DATA — Live images ============ */
 const U = (id, w = 800) => `https://images.unsplash.com/photo-${id}?w=${w}&auto=format&fit=crop`;
 const CATS = [
@@ -109,6 +111,7 @@ export default function MerkatoLandingPro() {
   const [cart, setCart] = useState(() => { try { return JSON.parse(localStorage.getItem("mk-cart")) || {}; } catch { return {}; } });
   const [open, setOpen] = useState(false);
   const [menu, setMenu] = useState(false);
+  const { user, signOut } = useAuth(); 
   const [done, setDone] = useState(false);
   const [toast, setToast] = useState("");
   const [wish, setWish] = useState({});
@@ -169,13 +172,28 @@ export default function MerkatoLandingPro() {
             <a key={id} href={"#" + id} onClick={(e) => { e.preventDefault(); setMenu(false); go(id); }}>{l}</a>
           ))}
         </nav>
-        <div className="actions">
-          <button className="cartbtn" onClick={() => setOpen(true)} aria-label={`Open cart, ${count} items`}>
-            <Ic d={I.cart} />{count > 0 && <b key={count} className="badge">{count}</b>}
-          </button>
-          <button className="btn solid sm hide-m"> <a href="http://localhost:5173/auth">Register</a></button>
-          <button className="burger" onClick={() => setMenu(!menu)} aria-label="Menu"><Ic d={menu ? I.x : I.menu} /></button>
-        </div>
+      <div className="acts">
+  <button className="ib" onClick={() => setOpen(true)} aria-label={`Cart, ${count} items`}>
+    <Icon d={ICONS.cart} size={18} />
+    {count > 0 && <i key={count}>{count}</i>}
+  </button>
+
+  {user ? (
+    <>
+      <Link to={homeFor(user.role)} className="ghost">
+        Dashboard
+      </Link>
+      <button className="solid" onClick={signOut}>
+        Logout
+      </button>
+    </>
+  ) : (
+    <>
+      <Link to="/auth" className="ghost">Login</Link>
+      <Link to="/auth?mode=register" className="solid">Register</Link>
+    </>
+  )}
+</div>
       </header>
 
       {/* SEARCH */}
