@@ -1,3 +1,5 @@
+import AdminOrders from "./pages/admin/Orders.jsx";
+import AdminPayouts from "./pages/admin/Payouts.jsx";
 import LiveWatch from "./pages/LiveWatch.jsx";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { RequireRole } from "./auth.jsx";
@@ -51,6 +53,12 @@ export default function App() {
         <Route path="/merchant/videos" element={guard(["MERCHANT"], <MerchantVideos />)} />
         <Route path="/merchant/live" element={guard(["MERCHANT"], <MerchantLive />)} />
         <Route path="/driver" element={guard(["DRIVER"], <Driver />)} />
+        <Route path="/admin/orders" element={
+  <RequireRole roles={["ADMIN"]}><AdminOrders /></RequireRole>
+} />
+<Route path="/admin/payouts" element={
+  <RequireRole roles={["ADMIN"]}><AdminPayouts /></RequireRole>
+} />
         <Route path="/kyc" element={guard(["DRIVER", "MERCHANT"], <KYCPage />)} />
 <Route path="/live" element={<LiveStreams />} />
 <Route path="/live/:id" element={<LiveWatch />} />

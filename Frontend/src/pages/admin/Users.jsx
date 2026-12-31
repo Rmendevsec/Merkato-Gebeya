@@ -65,6 +65,7 @@ export default function AdminUsers() {
         <div style={{ display: "flex", gap: 8 }}>
           <button className="b line" onClick={reload}>↻ Refresh</button>
           <button className="b" onClick={openCreate}>+ New User</button>
+          <AccountMenu />
         </div>
       </header>
 
