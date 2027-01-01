@@ -12,22 +12,31 @@ const productSchema = z.object({
 export const createProduct = async (req, res) => {
   try {
     const userId = req.user.id;
-    
+
     const merchantProfile = await prisma.merchantProfile.findUnique({
-      where: { userId }
+      where: { userId },
     });
 
     if (!merchantProfile) {
       return res.status(404).json({ message: 'Merchant profile not found.' });
     }
-
     if (!merchantProfile.isApproved) {
-      return res.status(403).json({ message: 'Your merchant account is not approved yet. Please complete KYC.' });
+      return res.status(403).json({
+        message: 'Your merchant account is not approved yet. Please complete KYC.',
+      });
     }
 
     const validatedData = productSchema.parse(req.body);
 
-const imageUrl = req.files && req.files.length > 0 ? `/uploads/${req.files[0].filename}` : null;
+    /* -------- Collect all uploaded images -------- */
+    // upload.fields populates req.files as { image: [...], images: [...] }
+    const allFiles = [
+      ...((req.files && req.files.image) || []),
+      ...((req.files && req.files.images) || []),
+    ];
+
+    const imagePaths = allFiles.map((f) => `/uploads/${f.filename}`);
+    const primaryImage = imagePaths[0] || null;
 
     const product = await prisma.product.create({
       data: {
@@ -37,8 +46,9 @@ const imageUrl = req.files && req.files.length > 0 ? `/uploads/${req.files[0].fi
         price: validatedData.price,
         stock: validatedData.stock,
         category: validatedData.category,
-        imageUrl,
-      }
+        imageUrl: primaryImage,          // legacy single-image field
+        images: imagePaths,              // new array
+      },
     });
 
     res.status(201).json({ message: 'Product created successfully', product });
@@ -46,8 +56,108 @@ const imageUrl = req.files && req.files.length > 0 ? `/uploads/${req.files[0].fi
     if (error instanceof z.ZodError) {
       return res.status(400).json({ message: 'Validation error', details: error.errors });
     }
+    if (error.code === 'LIMIT_FILE_SIZE') {
+      return res.status(400).json({ message: 'Image too large (max 5 MB each)' });
+    }
     console.error(error);
     res.status(500).json({ message: 'Server error during product creation' });
+  }
+};
+
+/* ---------- NEW: get single product + related ---------- */
+
+export const getProductById = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const product = await prisma.product.findUnique({
+      where: { id },
+      include: {
+        merchantProfile: {
+          select: {
+            id: true,
+            storeName: true,
+            rating: true,
+          },
+        },
+        videos: {
+          where: { isActive: true },
+          take: 6,
+          orderBy: { createdAt: 'desc' },
+        },
+      },
+    });
+
+    if (!product || !product.isActive) {
+      return res.status(404).json({ message: 'Product not found' });
+    }
+
+    /* Related — same category, brand, or merchant */
+    const orClauses = [];
+    if (product.category) orClauses.push({ category: product.category });
+    if (product.brand) orClauses.push({ brand: product.brand });
+    orClauses.push({ merchantProfileId: product.merchantProfileId });
+
+    const related = await prisma.product.findMany({
+      where: {
+        id: { not: id },
+        isActive: true,
+        OR: orClauses,
+      },
+      include: {
+        merchantProfile: { select: { storeName: true, rating: true } },
+      },
+      orderBy: { views: 'desc' },
+      take: 8,
+    });
+
+    res.json({ product, related });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: 'Server error fetching product' });
+  }
+};
+
+/* ---------- NEW: replace images for existing product ---------- */
+
+export const updateProductImages = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const userId = req.user.id;
+
+    const merchantProfile = await prisma.merchantProfile.findUnique({
+      where: { userId },
+    });
+    if (!merchantProfile) {
+      return res.status(404).json({ message: 'Merchant profile not found.' });
+    }
+
+    const product = await prisma.product.findUnique({ where: { id } });
+    if (!product || product.merchantProfileId !== merchantProfile.id) {
+      return res.status(404).json({ message: 'Product not found or unauthorized' });
+    }
+
+    const newFiles = req.files || [];
+    const newPaths = newFiles.map((f) => `/uploads/${f.filename}`);
+    if (!newPaths.length) {
+      return res.status(400).json({ message: 'No images uploaded' });
+    }
+
+    // Combine with existing (keep up to 5 total)
+    const combined = [...(product.images || []), ...newPaths].slice(0, 5);
+
+    const updated = await prisma.product.update({
+      where: { id },
+      data: {
+        images: combined,
+        imageUrl: combined[0] || null,
+      },
+    });
+
+    res.json({ message: 'Images updated', product: updated });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: 'Server error updating images' });
   }
 };
 
