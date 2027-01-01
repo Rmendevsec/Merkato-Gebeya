@@ -33,30 +33,42 @@ const upload = multer({
   limits: { fileSize: 5 * 1024 * 1024 },
 });
 
-/* ---------- Public ---------- */
+/* ============================================================
+   ORDER MATTERS — static routes BEFORE parameterized routes
+   ============================================================ */
+
+/* ---------- 1. Public reads (static) ---------- */
 router.get('/', getAllProducts);
 router.get('/search', searchProducts);
 router.get('/filters', getFilterOptions);
-router.post('/:id/view', incrementProductView);
-router.get('/:id', getProductById);          // ← NEW — must be after /search, /filters
 
-/* ---------- Merchant ---------- */
-router.use(protect, authorize('MERCHANT'));
-
+/* ---------- 2. Merchant static routes (BEFORE /:id) ---------- */
 router.post(
   '/',
+  protect,
+  authorize('MERCHANT'),
   upload.fields([
-    { name: 'image', maxCount: 1 },      // legacy single-image
-    { name: 'images', maxCount: 5 },     // new multi-image
+    { name: 'image', maxCount: 1 },
+    { name: 'images', maxCount: 5 },
   ]),
   createProduct
 );
+
+router.get('/my-products', protect, authorize('MERCHANT'), getMyProducts);
+
+/* ---------- 3. Merchant parameterized routes ---------- */
 router.patch(
   '/:id/images',
+  protect,
+  authorize('MERCHANT'),
   upload.array('images', 5),
   updateProductImages
 );
-router.get('/my-products', getMyProducts);
-router.delete('/:id', deleteProduct);
+
+router.delete('/:id', protect, authorize('MERCHANT'), deleteProduct);
+
+/* ---------- 4. Public parameterized routes (LAST) ---------- */
+router.post('/:id/view', incrementProductView);
+router.get('/:id', getProductById);
 
 export default router;
