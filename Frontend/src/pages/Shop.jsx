@@ -387,7 +387,9 @@ function FilterSection({ title, children }) {
 }
 
 function ProductCard({ product, onAdd }) {
-  const img = product.imageUrl ? uploadUrl(product.imageUrl) : null;
+  const img = (product.images?.[0] || product.imageUrl)
+  ? uploadUrl(product.images?.[0] || product.imageUrl)
+  : null;
   return (
     <article className="sp-product">
       <Link to={`/product/${product.id}`} className="sp-product-img">
