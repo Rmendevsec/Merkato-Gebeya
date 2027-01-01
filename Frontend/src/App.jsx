@@ -49,7 +49,7 @@ export default function App() {
         <Route path="/checkout" element={guard(["CUSTOMER"], <Checkout />)} />
         <Route path="/my-orders" element={guard(["CUSTOMER"], <MyOrders />)} />
         <Route path="/orders/:id" element={guard(["CUSTOMER", "ADMIN"], <OrderDetail />)} />
-
+<Route path="/product/:id" element={<ProductDetail />} />
         <Route path="/merchant" element={guard(["MERCHANT"], <Merchant />)} />
         <Route path="/merchant/videos" element={guard(["MERCHANT"], <MerchantVideos />)} />
         <Route path="/merchant/live" element={guard(["MERCHANT"], <MerchantLive />)} />
