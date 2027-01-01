@@ -154,6 +154,7 @@ model Product {
   updatedAt   DateTime    @updatedAt
   videos      Video[]
   wishlist Wishlist[]
+  images String[] @default([])
   reviews  Review[]
 }
 
