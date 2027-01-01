@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, money, uploadUrl } from "../api.js";
 import { useAuth } from "../auth.jsx";
@@ -344,7 +345,6 @@ export default function Merchant() {
 /* ============================================================
    NEW PRODUCT FORM
    ============================================================ */
-
 function NewProductForm({ onDone, onErr }) {
   const [form, setForm] = useState({
     name: "",
@@ -353,8 +353,25 @@ function NewProductForm({ onDone, onErr }) {
     stock: "",
     category: "",
   });
-  const [image, setImage] = useState(null);
+  const [images, setImages] = useState([]);
+  const [previews, setPreviews] = useState([]);
   const [busy, setBusy] = useState(false);
+  const fileRef = useRef(null);
+
+  const pickFiles = (files) => {
+    const list = Array.from(files).slice(0, 5 - images.length);
+    if (!list.length) return;
+    setImages((prev) => [...prev, ...list]);
+    setPreviews((prev) => [...prev, ...list.map((f) => URL.createObjectURL(f))]);
+  };
+
+  const removeImage = (i) => {
+    setImages((prev) => prev.filter((_, idx) => idx !== i));
+    setPreviews((prev) => {
+      URL.revokeObjectURL(prev[i]);
+      return prev.filter((_, idx) => idx !== i);
+    });
+  };
 
   const submit = async (e) => {
     e.preventDefault();
@@ -368,11 +385,12 @@ function NewProductForm({ onDone, onErr }) {
     Object.entries(form).forEach(([k, v]) => {
       if (v !== "") fd.append(k, v);
     });
-    if (image) fd.append("image", image);
+    images.forEach((f) => fd.append("images", f));
 
     try {
       await api("/products", { method: "POST", form: fd });
-      onDone("Product created!");
+      previews.forEach((u) => URL.revokeObjectURL(u));
+      onDone("Product created with " + images.length + " image(s)!");
     } catch (e2) {
       onErr(e2.message || "Failed to create product");
     } finally {
@@ -399,10 +417,7 @@ function NewProductForm({ onDone, onErr }) {
           <div className="f">
             <span>Price (ETB) *</span>
             <input
-              type="number"
-              min="0"
-              step="0.01"
-              required
+              type="number" min="0" step="0.01" required
               value={form.price}
               onChange={(e) => setForm({ ...form, price: e.target.value })}
             />
@@ -410,9 +425,7 @@ function NewProductForm({ onDone, onErr }) {
           <div className="f">
             <span>Stock *</span>
             <input
-              type="number"
-              min="0"
-              required
+              type="number" min="0" required
               value={form.stock}
               onChange={(e) => setForm({ ...form, stock: e.target.value })}
             />
@@ -426,17 +439,91 @@ function NewProductForm({ onDone, onErr }) {
             />
           </div>
         </div>
-        <label className="f">
-          <span>Product image</span>
+
+        {/* MULTIPLE IMAGES */}
+        <div className="f">
+          <span>Product images ({images.length} / 5)</span>
           <input
+            ref={fileRef}
             type="file"
             accept="image/*"
-            onChange={(e) => setImage(e.target.files?.[0] || null)}
+            multiple
+            onChange={(e) => pickFiles(e.target.files)}
+            style={{ display: "none" }}
           />
-        </label>
+
+          {previews.length > 0 && (
+            <div style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fill, minmax(90px, 1fr))",
+              gap: 8,
+              marginBottom: 10,
+            }}>
+              {previews.map((src, i) => (
+                <div
+                  key={i}
+                  style={{
+                    position: "relative",
+                    aspectRatio: "1",
+                    borderRadius: 10,
+                    overflow: "hidden",
+                    border: i === 0 ? "2px solid #FC5207" : "1px solid #e6e8ec",
+                  }}
+                >
+                  <img
+                    src={src}
+                    alt=""
+                    style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                  />
+                  {i === 0 && (
+                    <span style={{
+                      position: "absolute", top: 4, left: 4,
+                      background: "#FC5207", color: "#fff",
+                      padding: "2px 6px", borderRadius: 4,
+                      fontSize: 9, fontWeight: 700,
+                    }}>COVER</span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => removeImage(i)}
+                    style={{
+                      position: "absolute", top: 4, right: 4,
+                      width: 22, height: 22, borderRadius: "50%",
+                      background: "rgba(0,0,0,.7)", color: "#fff",
+                      border: 0, cursor: "pointer",
+                      display: "grid", placeItems: "center",
+                      fontSize: 12, lineHeight: 1,
+                    }}
+                    aria-label="Remove image"
+                  >×</button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {images.length < 5 && (
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              style={{
+                padding: "14px 20px",
+                borderRadius: 10,
+                border: "2px dashed #d4d4d0",
+                background: "#f9f9f7",
+                cursor: "pointer",
+                fontSize: 13,
+                color: "#667085",
+                width: "100%",
+              }}
+            >
+              + Add images ({5 - images.length} remaining)
+            </button>
+          )}
+        </div>
+
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
           <Btn busy={busy} onClick={submit}>
-            Create Product
+            {busy ? "Creating…" : "Create Product"}
           </Btn>
         </div>
       </form>
