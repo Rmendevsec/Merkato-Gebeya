@@ -1,3 +1,4 @@
+import ProductDetail from "./pages/ProductDetail.jsx";
 import AdminOrders from "./pages/admin/Orders.jsx";
 import AdminPayouts from "./pages/admin/Payouts.jsx";
 import LiveWatch from "./pages/LiveWatch.jsx";
