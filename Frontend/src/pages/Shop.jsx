@@ -390,7 +390,7 @@ function ProductCard({ product, onAdd }) {
   const img = product.imageUrl ? uploadUrl(product.imageUrl) : null;
   return (
     <article className="sp-product">
-      <Link to={`/shop?product=${product.id}`} className="sp-product-img">
+      <Link to={`/product/${product.id}`} className="sp-product-img">
         {img ? <img src={img} alt={product.name} loading="lazy" /> : <span>{product.name[0]}</span>}
         {product.oldPrice && <span className="sp-badge">Sale</span>}
       </Link>
