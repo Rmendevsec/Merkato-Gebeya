@@ -680,3 +680,59 @@
 .feed-action.liked small {
   color: #FC5207;
 }
+/* Feed product card — two buttons */
+.feed-product {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.feed-product-info {
+  flex: 1;
+  min-width: 0;
+}
+.feed-product-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.feed-product-add,
+.feed-product-shop {
+  padding: 8px 14px;
+  border-radius: 99px;
+  font-weight: 700;
+  font-size: 13px;
+  white-space: nowrap;
+  border: 0;
+  cursor: pointer;
+  transition: 0.15s;
+}
+.feed-product-add {
+  background: #f0f1f3;
+  color: #101828;
+}
+.feed-product-add:hover:not(:disabled) {
+  background: #e5e7eb;
+}
+.feed-product-shop {
+  background: #FC5207;
+  color: #fff;
+}
+.feed-product-shop:hover:not(:disabled) {
+  background: #e44700;
+}
+.feed-product-add:disabled,
+.feed-product-shop:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Cart action circle */
+.feed-action-icon-circle {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #FC5207;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 4px 14px rgba(252, 82, 7, 0.5);
+}
