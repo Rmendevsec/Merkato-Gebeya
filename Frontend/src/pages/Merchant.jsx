@@ -1,22 +1,29 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, money, uploadUrl } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import { Badge, Btn, Card, Field, Msg } from "../ui.jsx";
+import AccountMenu from "../components/AccountMenu.jsx";
 
 export default function Merchant() {
   const { user } = useAuth();
   const [tab, setTab] = useState("products");
   const [products, setProducts] = useState([]);
+  const [videos, setVideos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
-  const [showForm, setShowForm] = useState(false);
+  const [showProductForm, setShowProductForm] = useState(false);
+  const [showVideoForm, setShowVideoForm] = useState(false);
 
   const load = async () => {
     try {
-      const d = await api("/products/my-products");
-      setProducts(d.products || []);
+      const [p, v] = await Promise.all([
+        api("/products/my-products").catch(() => ({ products: [] })),
+        api("/videos/my-videos").catch(() => ({ videos: [] })),
+      ]);
+      setProducts(p.products || []);
+      setVideos(v.videos || []);
     } catch (e) {
       setErr(e.message);
     } finally {
@@ -32,14 +39,27 @@ export default function Merchant() {
     const total = products.length;
     const out = products.filter((p) => p.stock === 0).length;
     const value = products.reduce((n, p) => n + p.stock * p.price, 0);
-    return { total, out, value };
-  }, [products]);
+    const videoCount = videos.length;
+    const videoViews = videos.reduce((n, v) => n + (v.views || 0), 0);
+    return { total, out, value, videoCount, videoViews };
+  }, [products, videos]);
 
-  const remove = async (id) => {
+  const removeProduct = async (id) => {
     if (!confirm("Delete this product permanently?")) return;
     try {
       await api(`/products/${id}`, { method: "DELETE" });
       setMsg("Product deleted");
+      load();
+    } catch (e) {
+      setErr(e.message);
+    }
+  };
+
+  const removeVideo = async (id) => {
+    if (!confirm("Delete this video? The file will be removed too.")) return;
+    try {
+      await api(`/videos/${id}`, { method: "DELETE" });
+      setMsg("Video deleted");
       load();
     } catch (e) {
       setErr(e.message);
@@ -56,16 +76,31 @@ export default function Merchant() {
 
   return (
     <main className="wrap">
-      <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+      {/* HEADER */}
+      <header style={{
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "center",
+        gap: 12,
+        flexWrap: "wrap",
+        marginBottom: 24,
+      }}>
         <div>
           <h1 style={{ margin: 0 }}>Merchant Dashboard</h1>
-          <p className="muted small">Logged in as {user.phone}</p>
+          <p className="muted small" style={{ margin: "4px 0 0" }}>
+            Logged in as {user.phone}
+          </p>
         </div>
-        <Link to="/kyc" className="b line">
-          KYC status →
-        </Link>
+
+        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          <Link to="/" className="b line">Home</Link>
+          <Link to="/merchant/live" className="b line">Go Live</Link>
+          <Link to="/kyc" className="b line">KYC</Link>
+          <AccountMenu />
+        </div>
       </header>
 
+      {/* STATS */}
       <div className="stats">
         <Card>
           <small className="muted">Products</small>
@@ -79,31 +114,51 @@ export default function Merchant() {
           <small className="muted">Inventory value</small>
           <h2 style={{ margin: "4px 0 0" }}>{money(stats.value)}</h2>
         </Card>
+        <Card>
+          <small className="muted">Videos</small>
+          <h2 style={{ margin: "4px 0 0" }}>{stats.videoCount}</h2>
+          <small className="muted">{stats.videoViews} total views</small>
+        </Card>
       </div>
 
       <Msg ok={msg} err={err} />
 
+      {/* TABS */}
       <div className="chips2">
-        <button className={tab === "products" ? "on" : ""} onClick={() => setTab("products")}>
+        <button
+          className={tab === "products" ? "on" : ""}
+          onClick={() => setTab("products")}
+        >
           Products
         </button>
-        <button className={tab === "orders" ? "on" : ""} onClick={() => setTab("orders")}>
+        <button
+          className={tab === "videos" ? "on" : ""}
+          onClick={() => setTab("videos")}
+        >
+          Videos ({videos.length})
+        </button>
+        <button
+          className={tab === "orders" ? "on" : ""}
+          onClick={() => setTab("orders")}
+        >
           Orders
         </button>
       </div>
 
+      {/* PRODUCTS TAB */}
       {tab === "products" && (
         <>
           <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 16 }}>
-            <Btn onClick={() => setShowForm((s) => !s)}>
-              {showForm ? "Close" : "+ New Product"}
+            <Btn onClick={() => setShowProductForm((s) => !s)}>
+              {showProductForm ? "Close" : "+ New Product"}
             </Btn>
           </div>
-          {showForm && (
+
+          {showProductForm && (
             <NewProductForm
               onDone={(m) => {
                 setMsg(m);
-                setShowForm(false);
+                setShowProductForm(false);
                 load();
               }}
               onErr={setErr}
@@ -111,7 +166,9 @@ export default function Merchant() {
           )}
 
           {products.length === 0 ? (
-            <p className="muted pad">You have no products yet. Add your first one!</p>
+            <p className="muted pad">
+              You have no products yet. Add your first one!
+            </p>
           ) : (
             <div className="grid4">
               {products.map((p) => (
@@ -127,11 +184,13 @@ export default function Merchant() {
                   <small className="muted">{p.category || "General"}</small>
                   <div className="prow">
                     <b>{money(p.price)}</b>
-                    <Badge s={p.stock === 0 ? "OUT_OF_STOCK" : p.stock < 5 ? "LOW_STOCK" : "IN_STOCK"} />
+                    <Badge
+                      s={p.stock === 0 ? "OUT_OF_STOCK" : p.stock < 5 ? "LOW_STOCK" : "IN_STOCK"}
+                    />
                   </div>
                   <div className="prow">
                     <small className="muted">Stock: {p.stock}</small>
-                    <Btn variant="danger" onClick={() => remove(p.id)}>
+                    <Btn variant="danger" onClick={() => removeProduct(p.id)}>
                       Delete
                     </Btn>
                   </div>
@@ -142,10 +201,139 @@ export default function Merchant() {
         </>
       )}
 
+      {/* VIDEOS TAB */}
+      {tab === "videos" && (
+        <>
+          <div style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 12,
+            flexWrap: "wrap",
+            marginBottom: 16,
+          }}>
+            <p className="muted small" style={{ margin: 0 }}>
+              Short videos appear in the public feed. Attach a product so customers can buy directly from the video.
+            </p>
+            <div style={{ display: "flex", gap: 8 }}>
+              <Link to="/merchant/videos" className="b line sm">
+                Full page
+              </Link>
+              <Btn onClick={() => setShowVideoForm((s) => !s)}>
+                {showVideoForm ? "Close" : "+ Upload video"}
+              </Btn>
+            </div>
+          </div>
+
+          {showVideoForm && (
+            <VideoForm
+              products={products}
+              onDone={(m) => {
+                setMsg(m);
+                setShowVideoForm(false);
+                load();
+              }}
+              onErr={setErr}
+            />
+          )}
+
+          {videos.length === 0 && !showVideoForm ? (
+            <Card>
+              <div style={{ textAlign: "center", padding: "40px 20px" }}>
+                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#98a2b3" strokeWidth="1.5" style={{ marginBottom: 12 }}>
+                  <path d="M23 7l-7 5 7 5V7z" />
+                  <rect x="1" y="5" width="15" height="14" rx="2" />
+                </svg>
+                <h3 style={{ margin: "0 0 8px" }}>No videos yet</h3>
+                <p className="muted" style={{ margin: "0 0 20px" }}>
+                  Upload your first video — customers will see it in the feed and can buy directly.
+                </p>
+                <Btn onClick={() => setShowVideoForm(true)}>
+                  Upload your first video
+                </Btn>
+              </div>
+            </Card>
+          ) : (
+            <div className="grid4">
+              {videos.map((v) => {
+                const isLocal = v.url?.startsWith("/uploads/");
+                const thumb = v.thumbnailUrl
+                  ? v.thumbnailUrl.startsWith("http")
+                    ? v.thumbnailUrl
+                    : uploadUrl(v.thumbnailUrl)
+                  : null;
+                return (
+                  <article key={v.id} className="pcard">
+                    <div
+                      className="pimg"
+                      style={{
+                        position: "relative",
+                        aspectRatio: "9 / 16",
+                        background: "#111",
+                        overflow: "hidden",
+                      }}
+                    >
+                      {isLocal ? (
+                        <video
+                          src={uploadUrl(v.url)}
+                          muted
+                          playsInline
+                          preload="metadata"
+                          style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                        />
+                      ) : thumb ? (
+                        <img
+                          src={thumb}
+                          alt={v.title}
+                          style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                        />
+                      ) : (
+                        <span style={{ fontSize: 40, color: "#fff" }}>▶</span>
+                      )}
+                      <span
+                        style={{
+                          position: "absolute",
+                          bottom: 8,
+                          left: 8,
+                          background: "rgba(0,0,0,0.75)",
+                          color: "#fff",
+                          padding: "3px 8px",
+                          borderRadius: 99,
+                          fontSize: 11,
+                          fontWeight: 700,
+                        }}
+                      >
+                        {isLocal ? "File" : "URL"}
+                      </span>
+                    </div>
+                    <h4 style={{ margin: "8px 0 4px" }}>{v.title}</h4>
+                    {v.product && (
+                      <small className="muted">Product: {v.product.name}</small>
+                    )}
+                    <div style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      marginTop: 8,
+                    }}>
+                      <small className="muted">{v.views || 0} views</small>
+                      <Btn variant="danger" onClick={() => removeVideo(v.id)}>
+                        Delete
+                      </Btn>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </>
+      )}
+
+      {/* ORDERS TAB */}
       {tab === "orders" && (
         <Card>
           <p className="muted">
-            Order inbox coming soon. 
+            Order inbox coming soon. When customers place orders, they will appear here.
           </p>
         </Card>
       )}
@@ -153,7 +341,9 @@ export default function Merchant() {
   );
 }
 
-/* ---------- New product form ---------- */
+/* ============================================================
+   NEW PRODUCT FORM
+   ============================================================ */
 
 function NewProductForm({ onDone, onErr }) {
   const [form, setForm] = useState({
@@ -247,6 +437,288 @@ function NewProductForm({ onDone, onErr }) {
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
           <Btn busy={busy} onClick={submit}>
             Create Product
+          </Btn>
+        </div>
+      </form>
+    </Card>
+  );
+}
+
+/* ============================================================
+   VIDEO UPLOAD FORM
+   ============================================================ */
+
+function VideoForm({ products, onDone, onErr }) {
+  const fileRef = useRef(null);
+
+  const [mode, setMode] = useState("url"); // "url" | "file"
+  const [form, setForm] = useState({
+    title: "",
+    description: "",
+    url: "",
+    thumbnailUrl: "",
+    productId: "",
+  });
+  const [file, setFile] = useState(null);
+  const [filePreview, setFilePreview] = useState("");
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [busy, setBusy] = useState(false);
+
+  const pickFile = (f) => {
+    if (!f) return;
+    setFile(f);
+    setFilePreview(URL.createObjectURL(f));
+    if (!form.title) {
+      const name = f.name.replace(/\.[^.]+$/, "").replace(/[-_]/g, " ");
+      setForm((p) => ({ ...p, title: name }));
+    }
+  };
+
+  const submit = async (e) => {
+    e?.preventDefault();
+    onErr("");
+
+    if (!form.title.trim() || form.title.trim().length < 2) {
+      return onErr("Title is required (min 2 characters)");
+    }
+    if (mode === "file" && !file) {
+      return onErr("Please select a video file");
+    }
+    if (mode === "url" && !form.url.trim()) {
+      return onErr("Please enter a video URL");
+    }
+
+    setBusy(true);
+    setUploadProgress(0);
+
+    try {
+      const fd = new FormData();
+      fd.append("title", form.title.trim());
+      if (form.description.trim()) fd.append("description", form.description.trim());
+      if (form.thumbnailUrl.trim()) fd.append("thumbnailUrl", form.thumbnailUrl.trim());
+      if (form.productId) fd.append("productId", form.productId);
+
+      if (mode === "file") {
+        fd.append("video", file);
+      } else {
+        fd.append("url", form.url.trim());
+      }
+
+      await new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", `${import.meta.env.VITE_API_URL}/videos`);
+
+        const token = localStorage.getItem("mk_access");
+        if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+
+        xhr.upload.onprogress = (ev) => {
+          if (ev.lengthComputable) {
+            setUploadProgress(Math.round((ev.loaded / ev.total) * 100));
+          }
+        };
+
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            resolve(JSON.parse(xhr.responseText));
+          } else {
+            try {
+              const j = JSON.parse(xhr.responseText);
+              reject(new Error(j.message || "Upload failed"));
+            } catch {
+              reject(new Error(`Upload failed (${xhr.status})`));
+            }
+          }
+        };
+
+        xhr.onerror = () => reject(new Error("Network error"));
+        xhr.send(fd);
+      });
+
+      if (filePreview) URL.revokeObjectURL(filePreview);
+      onDone("Video uploaded");
+    } catch (e2) {
+      onErr(e2.message || "Upload failed");
+    } finally {
+      setBusy(false);
+      setUploadProgress(0);
+    }
+  };
+
+  return (
+    <Card title="Upload Video">
+      <div className="chips2" style={{ marginBottom: 16 }}>
+        <button className={mode === "url" ? "on" : ""} onClick={() => setMode("url")}>
+          Paste a URL
+        </button>
+        <button className={mode === "file" ? "on" : ""} onClick={() => setMode("file")}>
+          Upload a file
+        </button>
+      </div>
+
+      <form onSubmit={submit} className="stack">
+        <Field
+          label="Title *"
+          value={form.title}
+          onChange={(e) => setForm({ ...form, title: e.target.value })}
+          placeholder="e.g. Habesha Kemis fabric tour"
+        />
+
+        {mode === "url" ? (
+          <>
+            <Field
+              label="Video URL *"
+              value={form.url}
+              onChange={(e) => setForm({ ...form, url: e.target.value })}
+              placeholder="https://youtube.com/watch?v=... or https://cdn.example.com/video.mp4"
+            />
+            <Field
+              label="Thumbnail URL (optional)"
+              value={form.thumbnailUrl}
+              onChange={(e) => setForm({ ...form, thumbnailUrl: e.target.value })}
+              placeholder="https://..."
+            />
+          </>
+        ) : (
+          <div className="f">
+            <span>Video file *</span>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="video/mp4,video/webm,video/quicktime,video/x-matroska"
+              onChange={(e) => pickFile(e.target.files?.[0])}
+              style={{ display: "none" }}
+            />
+            {!file ? (
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  gap: 8,
+                  padding: "28px 20px",
+                  borderRadius: 14,
+                  border: "2px dashed #d4d4d0",
+                  background: "#f9f9f7",
+                  cursor: "pointer",
+                  fontSize: 14,
+                  color: "#667085",
+                  width: "100%",
+                }}
+              >
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                  <path d="M12 16V4M7 9l5-5 5 5M4 20h16" />
+                </svg>
+                <b style={{ color: "#101828" }}>Click to choose a video</b>
+                <small>MP4, WebM, or MOV · max 100 MB</small>
+              </button>
+            ) : (
+              <div style={{
+                display: "flex",
+                gap: 12,
+                padding: 12,
+                borderRadius: 12,
+                border: "1.5px solid #e6e8ec",
+                background: "#fff",
+              }}>
+                <video
+                  src={filePreview}
+                  muted
+                  playsInline
+                  style={{
+                    width: 80,
+                    height: 120,
+                    objectFit: "cover",
+                    borderRadius: 8,
+                    background: "#111",
+                  }}
+                />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <strong style={{ display: "block", fontSize: 14 }}>{file.name}</strong>
+                  <small className="muted">{(file.size / 1024 / 1024).toFixed(1)} MB</small>
+                  <div style={{ marginTop: 8 }}>
+                    <button
+                      type="button"
+                      className="b line sm"
+                      onClick={() => {
+                        setFile(null);
+                        setFilePreview("");
+                        if (fileRef.current) fileRef.current.value = "";
+                      }}
+                    >
+                      Change file
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        <Field
+          label="Description (optional)"
+          value={form.description}
+          onChange={(e) => setForm({ ...form, description: e.target.value })}
+          placeholder="Tell customers what they will see"
+        />
+
+        {products.length > 0 && (
+          <label className="f">
+            <span>Attach to a product (optional)</span>
+            <select
+              value={form.productId}
+              onChange={(e) => setForm({ ...form, productId: e.target.value })}
+            >
+              <option value="">None</option>
+              {products.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} · {money(p.price)}
+                </option>
+              ))}
+            </select>
+            <small className="muted" style={{ marginTop: 4, display: "block" }}>
+              Customers can buy this product directly from the video in the feed
+            </small>
+          </label>
+        )}
+
+        {busy && uploadProgress > 0 && (
+          <div style={{
+            padding: 12,
+            borderRadius: 10,
+            background: "#fff4ee",
+            border: "1px solid #FC5207",
+          }}>
+            <div style={{
+              display: "flex",
+              justifyContent: "space-between",
+              marginBottom: 6,
+              fontSize: 13,
+              fontWeight: 600,
+            }}>
+              <span>Uploading…</span>
+              <span>{uploadProgress}%</span>
+            </div>
+            <div style={{
+              height: 6,
+              borderRadius: 99,
+              background: "#ffe0d0",
+              overflow: "hidden",
+            }}>
+              <div style={{
+                height: "100%",
+                width: `${uploadProgress}%`,
+                background: "#FC5207",
+                transition: "width 0.2s",
+              }} />
+            </div>
+          </div>
+        )}
+
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
+          <Btn busy={busy} onClick={submit}>
+            {busy ? `Uploading… ${uploadProgress}%` : "Upload Video"}
           </Btn>
         </div>
       </form>
