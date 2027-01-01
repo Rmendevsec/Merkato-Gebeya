@@ -174,11 +174,13 @@ export default function Merchant() {
               {products.map((p) => (
                 <article key={p.id} className="pcard">
                   <div className="pimg">
-                    {p.imageUrl ? (
-                      <img src={uploadUrl(p.imageUrl)} alt={p.name} />
-                    ) : (
-                      <span>{p.name.charAt(0)}</span>
-                    )}
+                  {p.imageUrl ? (
+  <img src={uploadUrl(p.imageUrl)} alt={p.name} />
+) : p.images?.[0] ? (
+  <img src={uploadUrl(p.images[0])} alt={p.name} />
+) : (
+  <span>{p.name.charAt(0)}</span>
+)}
                   </div>
                   <h4>{p.name}</h4>
                   <small className="muted">{p.category || "General"}</small>
@@ -263,65 +265,16 @@ export default function Merchant() {
                     : uploadUrl(v.thumbnailUrl)
                   : null;
                 return (
-                  <article key={v.id} className="pcard">
-                    <div
-                      className="pimg"
-                      style={{
-                        position: "relative",
-                        aspectRatio: "9 / 16",
-                        background: "#111",
-                        overflow: "hidden",
-                      }}
-                    >
-                      {isLocal ? (
-                        <video
-                          src={uploadUrl(v.url)}
-                          muted
-                          playsInline
-                          preload="metadata"
-                          style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                        />
-                      ) : thumb ? (
-                        <img
-                          src={thumb}
-                          alt={v.title}
-                          style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                        />
-                      ) : (
-                        <span style={{ fontSize: 40, color: "#fff" }}>▶</span>
-                      )}
-                      <span
-                        style={{
-                          position: "absolute",
-                          bottom: 8,
-                          left: 8,
-                          background: "rgba(0,0,0,0.75)",
-                          color: "#fff",
-                          padding: "3px 8px",
-                          borderRadius: 99,
-                          fontSize: 11,
-                          fontWeight: 700,
-                        }}
-                      >
-                        {isLocal ? "File" : "URL"}
-                      </span>
-                    </div>
-                    <h4 style={{ margin: "8px 0 4px" }}>{v.title}</h4>
-                    {v.product && (
-                      <small className="muted">Product: {v.product.name}</small>
-                    )}
-                    <div style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      marginTop: 8,
-                    }}>
-                      <small className="muted">{v.views || 0} views</small>
-                      <Btn variant="danger" onClick={() => removeVideo(v.id)}>
-                        Delete
-                      </Btn>
-                    </div>
-                  </article>
+<article key={p.id} className="pcard">
+  <Link to={`/product/${p.id}`} style={{ display: "block", textDecoration: "none", color: "inherit" }}>
+    <div className="pimg">
+      {/* ... image logic ... */}
+    </div>
+    <h4>{p.name}</h4>
+    <small className="muted">{p.category || "General"}</small>
+  </Link>
+  {/* ... price / delete row ... */}
+</article>
                 );
               })}
             </div>
