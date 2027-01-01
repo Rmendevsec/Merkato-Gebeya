@@ -55,10 +55,20 @@ export default function MerchantVideos() {
       {videos.length === 0 && !showForm && (
         <Card>
           <div style={{ textAlign: "center", padding: "40px 20px" }}>
-            <div style={{ fontSize: 48, marginBottom: 12 }}>🎬</div>
+            <div style={{
+              width: 64, height: 64, borderRadius: "50%",
+              background: "#f0f1f3", display: "grid", placeItems: "center",
+              margin: "0 auto 16px",
+            }}>
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none"
+                stroke="#98a2b3" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M23 7l-7 5 7 5V7z" />
+                <rect x="1" y="5" width="15" height="14" rx="2" />
+              </svg>
+            </div>
             <h3 style={{ margin: "0 0 8px" }}>No videos yet</h3>
             <p className="muted" style={{ margin: "0 0 20px" }}>
-              Upload your first video — it'll appear in the feed for customers to discover.
+              Upload your first video — it appears in the feed for customers to discover.
             </p>
             <Btn onClick={() => setShowForm(true)}>Upload your first video</Btn>
           </div>
@@ -67,10 +77,10 @@ export default function MerchantVideos() {
 
       <div className="grid4">
         {videos.map((v) => {
+          const isLocal = v.url?.startsWith("/uploads/");
           const thumb = v.thumbnailUrl
             ? (v.thumbnailUrl.startsWith("http") ? v.thumbnailUrl : uploadUrl(v.thumbnailUrl))
             : null;
-          const isLocal = v.url?.startsWith("/uploads/");
           return (
             <article key={v.id} className="pcard">
               <div
@@ -80,6 +90,8 @@ export default function MerchantVideos() {
                   aspectRatio: "9 / 16",
                   background: "#111",
                   overflow: "hidden",
+                  padding: 0,
+                  cursor: "pointer",
                 }}
               >
                 {isLocal ? (
@@ -87,24 +99,46 @@ export default function MerchantVideos() {
                     src={uploadUrl(v.url)}
                     muted
                     loop
+                    autoPlay
                     playsInline
                     preload="metadata"
-                    style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                    controls
+                    style={{
+                      width: "100%",
+                      height: "100%",
+                      objectFit: "cover",
+                      display: "block",
+                    }}
                   />
                 ) : thumb ? (
-                  <img src={thumb} alt={v.title} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                  <img
+                    src={thumb}
+                    alt={v.title}
+                    style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                  />
                 ) : (
-                  <span style={{ fontSize: 40, color: "#fff" }}>▶</span>
+                  <div style={{
+                    width: "100%", height: "100%",
+                    display: "grid", placeItems: "center",
+                    color: "#fff", opacity: 0.5,
+                    fontSize: 12, fontWeight: 600,
+                    background: "linear-gradient(135deg, #1a1a2e, #16213e)",
+                  }}>
+                    Video
+                  </div>
                 )}
                 <span style={{
                   position: "absolute", bottom: 8, left: 8,
-                  background: "rgba(0,0,0,0.75)", color: "#fff",
-                  padding: "3px 8px", borderRadius: 99, fontSize: 11, fontWeight: 700,
+                  background: "rgba(0,0,0,0.8)", color: "#fff",
+                  padding: "3px 10px", borderRadius: 99,
+                  fontSize: 11, fontWeight: 700,
+                  pointerEvents: "none",
                 }}>
-                  {isLocal ? "🎬 File" : "🔗 URL"}
+                  {isLocal ? "Uploaded file" : "External URL"}
                 </span>
               </div>
-              <h4 style={{ margin: "8px 0 4px" }}>{v.title}</h4>
+
+              <h4 style={{ margin: "10px 0 4px" }}>{v.title}</h4>
               {v.product && (
                 <small className="muted">Product: {v.product.name}</small>
               )}
@@ -113,12 +147,9 @@ export default function MerchantVideos() {
                 alignItems: "center", marginTop: 8,
               }}>
                 <small className="muted">{v.views || 0} views</small>
-                <button
-                  className="b danger sm"
-                  onClick={() => remove(v.id)}
-                >
+                <Btn variant="danger" onClick={() => remove(v.id)}>
                   Delete
-                </button>
+                </Btn>
               </div>
             </article>
           );
@@ -136,7 +167,7 @@ function VideoForm({ onDone, onErr }) {
   const { data } = useLoad(() => api("/products/my-products"), [], 0);
   const fileRef = useRef(null);
 
-  const [mode, setMode] = useState("file"); // "file" | "url"
+  const [mode, setMode] = useState("file");
   const [form, setForm] = useState({
     title: "",
     description: "",
@@ -154,10 +185,7 @@ function VideoForm({ onDone, onErr }) {
   const pickFile = (f) => {
     if (!f) return;
     setFile(f);
-    const url = URL.createObjectURL(f);
-    setFilePreview(url);
-
-    // Auto-fill title from filename if empty
+    setFilePreview(URL.createObjectURL(f));
     if (!form.title) {
       const name = f.name.replace(/\.[^.]+$/, "").replace(/[-_]/g, " ");
       setForm((prev) => ({ ...prev, title: name }));
@@ -169,14 +197,10 @@ function VideoForm({ onDone, onErr }) {
     onErr("");
 
     if (!form.title.trim() || form.title.trim().length < 2) {
-      return onErr("Title is required (min 2 characters)");
+      return onErr("Title is required");
     }
-    if (mode === "file" && !file) {
-      return onErr("Please select a video file");
-    }
-    if (mode === "url" && !form.url.trim()) {
-      return onErr("Please enter a video URL");
-    }
+    if (mode === "file" && !file) return onErr("Please select a video file");
+    if (mode === "url" && !form.url.trim()) return onErr("Please enter a video URL");
 
     setBusy(true);
     setUploadProgress(0);
@@ -188,18 +212,14 @@ function VideoForm({ onDone, onErr }) {
       if (form.thumbnailUrl.trim()) fd.append("thumbnailUrl", form.thumbnailUrl.trim());
       if (form.productId) fd.append("productId", form.productId);
 
-      if (mode === "file") {
-        fd.append("video", file);
-      } else {
-        fd.append("url", form.url.trim());
-      }
+      if (mode === "file") fd.append("video", file);
+      else fd.append("url", form.url.trim());
 
-      // Use XMLHttpRequest for upload progress
       await new Promise((resolve, reject) => {
         const xhr = new XMLHttpRequest();
         xhr.open("POST", `${import.meta.env.VITE_API_URL}/videos`);
 
-        const token = localStorage.getItem("mk_access") || localStorage.getItem("mk_refresh");
+        const token = localStorage.getItem("mk_access");
         if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
 
         xhr.upload.onprogress = (ev) => {
@@ -213,8 +233,7 @@ function VideoForm({ onDone, onErr }) {
             resolve(JSON.parse(xhr.responseText));
           } else {
             try {
-              const j = JSON.parse(xhr.responseText);
-              reject(new Error(j.message || "Upload failed"));
+              reject(new Error(JSON.parse(xhr.responseText).message || "Upload failed"));
             } catch {
               reject(new Error(`Upload failed (${xhr.status})`));
             }
@@ -225,7 +244,6 @@ function VideoForm({ onDone, onErr }) {
         xhr.send(fd);
       });
 
-      // Cleanup
       if (filePreview) URL.revokeObjectURL(filePreview);
       onDone("Video uploaded");
     } catch (e2) {
@@ -238,7 +256,6 @@ function VideoForm({ onDone, onErr }) {
 
   return (
     <Card title="Upload Video">
-      {/* Mode toggle */}
       <div className="chips2" style={{ marginBottom: 16 }}>
         <button className={mode === "file" ? "on" : ""} onClick={() => setMode("file")}>
           Upload a file
@@ -249,7 +266,6 @@ function VideoForm({ onDone, onErr }) {
       </div>
 
       <form onSubmit={submit} className="stack">
-        {/* VIDEO SOURCE */}
         {mode === "file" ? (
           <div className="f">
             <span>Video file *</span>
@@ -265,21 +281,16 @@ function VideoForm({ onDone, onErr }) {
                 type="button"
                 onClick={() => fileRef.current?.click()}
                 style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  gap: 8,
-                  padding: "28px 20px",
-                  borderRadius: 14,
-                  border: "2px dashed #d4d4d0",
-                  background: "#f9f9f7",
-                  cursor: "pointer",
-                  fontSize: 14,
-                  color: "#667085",
+                  display: "flex", flexDirection: "column",
+                  alignItems: "center", gap: 8,
+                  padding: "28px 20px", borderRadius: 14,
+                  border: "2px dashed #d4d4d0", background: "#f9f9f7",
+                  cursor: "pointer", fontSize: 14, color: "#667085",
                   width: "100%",
                 }}
               >
-                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" strokeWidth="1.8">
                   <path d="M12 16V4M7 9l5-5 5 5M4 20h16" />
                 </svg>
                 <b style={{ color: "#101828" }}>Click to choose a video</b>
@@ -297,8 +308,7 @@ function VideoForm({ onDone, onErr }) {
                   playsInline
                   style={{
                     width: 80, height: 120,
-                    objectFit: "cover",
-                    borderRadius: 8,
+                    objectFit: "cover", borderRadius: 8,
                     background: "#111",
                   }}
                 />
@@ -327,7 +337,7 @@ function VideoForm({ onDone, onErr }) {
             label="Video URL *"
             value={form.url}
             onChange={(e) => setForm({ ...form, url: e.target.value })}
-            placeholder="https://youtube.com/watch?v=... or https://cdn.example.com/video.mp4"
+            placeholder="https://youtube.com/watch?v=..."
           />
         )}
 
@@ -361,20 +371,16 @@ function VideoForm({ onDone, onErr }) {
               value={form.productId}
               onChange={(e) => setForm({ ...form, productId: e.target.value })}
             >
-              <option value="">— None —</option>
+              <option value="">None</option>
               {products.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name} · {money(p.price)}
                 </option>
               ))}
             </select>
-            <small className="muted" style={{ marginTop: 4, display: "block" }}>
-              Customers will be able to buy this from the video
-            </small>
           </label>
         )}
 
-        {/* PROGRESS */}
         {busy && uploadProgress > 0 && (
           <div style={{
             padding: 12, borderRadius: 10,
@@ -392,19 +398,14 @@ function VideoForm({ onDone, onErr }) {
               background: "#ffe0d0", overflow: "hidden",
             }}>
               <div style={{
-                height: "100%",
-                width: `${uploadProgress}%`,
-                background: "#FC5207",
-                transition: "width 0.2s",
+                height: "100%", width: `${uploadProgress}%`,
+                background: "#FC5207", transition: "width 0.2s",
               }} />
             </div>
           </div>
         )}
 
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
-          <Btn variant="line" onClick={onDone && (() => {})} type="button" disabled={busy}>
-            Cancel
-          </Btn>
           <Btn busy={busy} onClick={submit}>
             {busy ? `Uploading… ${uploadProgress}%` : "Upload Video"}
           </Btn>
