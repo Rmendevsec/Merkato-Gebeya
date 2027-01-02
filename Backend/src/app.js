@@ -15,6 +15,7 @@ import customerRoutes from './routes/customerRoutes.js';
 import payoutRoutes from './routes/payoutRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import reviewRoutes from './routes/reviewRoutes.js';
+import multer from 'multer';
 const app = express();
 
 app.use(helmet({ crossOriginResourcePolicy: false })); 
@@ -34,6 +35,24 @@ app.use('/api/products', productRoutes);
 app.use('/api/orders', orderRoutes);
 app.get('/', (req, res) => {
   res.status(200).json({ status: 'success', message: 'Merkato Backend API is running smoothly 🚀' });
+});
+import multer from 'multer';
+
+// Multer-specific error handler
+app.use((err, req, res, next) => {
+  if (err instanceof multer.MulterError) {
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      return res.status(400).json({
+        message: 'File too large. Max size is 500 MB.',
+        code: 'FILE_TOO_LARGE',
+      });
+    }
+    return res.status(400).json({
+      message: `Upload error: ${err.message}`,
+      code: err.code,
+    });
+  }
+  next(err);
 });
 
 app.use((err, req, res, next) => {
