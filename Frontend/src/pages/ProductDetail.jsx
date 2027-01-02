@@ -318,6 +318,7 @@ export default function ProductDetail() {
           </div>
         </section>
       )}
+<ReviewsSection productId={product.id} />
 
       {/* RELATED */}
       {related.length > 0 && (
@@ -460,3 +461,154 @@ const pdCss = `
   .pd-btn{width:100%;flex:none}
 }
 `;
+
+function ReviewsSection({ productId }) {
+  const { user } = useAuth();
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [rating, setRating] = useState(5);
+  const [comment, setComment] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [err, setErr] = useState("");
+
+  const load = () => {
+    api(`/reviews/products/${productId}`, { skipAuth: true })
+      .then(setData)
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => { load(); }, [productId]);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!user) return setErr("Login to review");
+    if (user.role !== "CUSTOMER") return setErr("Only customers can review");
+    setBusy(true);
+    setErr("");
+    setMsg("");
+    try {
+      await api(`/reviews/products/${productId}`, {
+        method: "POST",
+        body: { rating, comment: comment.trim() || undefined },
+      });
+      setComment("");
+      setRating(5);
+      setMsg("Review posted");
+      load();
+    } catch (e2) {
+      setErr(e2.message || "Failed to post review");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="pd-section">
+      <h2>Reviews {data?.totalReviews > 0 && `(${data.totalReviews})`}</h2>
+
+      {data?.avgRating > 0 && (
+        <div style={{
+          display: "flex", alignItems: "center", gap: 12, marginBottom: 20,
+          padding: 16, background: "#f9fafb", borderRadius: 14,
+        }}>
+          <div style={{ fontSize: 32, fontWeight: 800, color: "#FC5207" }}>
+            {data.avgRating.toFixed(1)}
+          </div>
+          <div>
+            <div style={{ display: "flex", gap: 2 }}>
+              {[1, 2, 3, 4, 5].map((n) => (
+                <svg key={n} width="16" height="16" viewBox="0 0 24 24"
+                  fill={n <= Math.round(data.avgRating) ? "#f59e0b" : "none"}
+                  stroke="#f59e0b" strokeWidth="1.8" strokeLinejoin="round">
+                  <path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" />
+                </svg>
+              ))}
+            </div>
+            <small className="muted">{data.totalReviews} review{data.totalReviews !== 1 ? "s" : ""}</small>
+          </div>
+        </div>
+      )}
+
+      {user?.role === "CUSTOMER" && (
+        <form onSubmit={submit} style={{
+          padding: 20, border: "1px solid #e6e8ec", borderRadius: 16, marginBottom: 24,
+        }}>
+          <h3 style={{ marginTop: 0, fontSize: 16 }}>Write a review</h3>
+          <p className="muted small" style={{ marginTop: 0 }}>
+            You can review products you've purchased and received.
+          </p>
+
+          <div style={{ display: "flex", gap: 4, marginBottom: 12 }}>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <button key={n} type="button" onClick={() => setRating(n)}
+                style={{ background: "none", border: 0, cursor: "pointer", padding: 4 }}>
+                <svg width="28" height="28" viewBox="0 0 24 24"
+                  fill={n <= rating ? "#f59e0b" : "none"}
+                  stroke="#f59e0b" strokeWidth="1.8" strokeLinejoin="round">
+                  <path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" />
+                </svg>
+              </button>
+            ))}
+          </div>
+
+          <textarea
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+            placeholder="Share your experience…"
+            rows={3}
+            maxLength={500}
+            style={{
+              width: "100%", padding: 12, borderRadius: 10,
+              border: "1.5px solid #e6e8ec", fontFamily: "inherit", fontSize: 14,
+              resize: "vertical",
+            }}
+          />
+
+          {err && <p className="msg bad" style={{ marginTop: 8 }}>{err}</p>}
+          {msg && <p className="msg good" style={{ marginTop: 8 }}>{msg}</p>}
+
+          <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 12 }}>
+            <button type="submit" className="b" disabled={busy}>
+              {busy ? "Posting…" : "Post review"}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {loading && <p className="muted">Loading reviews…</p>}
+
+      {!loading && data && data.reviews?.length === 0 && (
+        <p className="muted">No reviews yet. Be the first to review this product.</p>
+      )}
+
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        {data?.reviews?.map((r) => (
+          <div key={r.id} style={{
+            padding: 16, border: "1px solid #e6e8ec", borderRadius: 12,
+          }}>
+            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
+              <strong style={{ fontSize: 14 }}>{r.customer?.phone || "Customer"}</strong>
+              <small className="muted">{new Date(r.createdAt).toLocaleDateString()}</small>
+            </div>
+            <div style={{ display: "flex", gap: 2, marginBottom: 8 }}>
+              {[1, 2, 3, 4, 5].map((n) => (
+                <svg key={n} width="14" height="14" viewBox="0 0 24 24"
+                  fill={n <= r.rating ? "#f59e0b" : "none"}
+                  stroke="#f59e0b" strokeWidth="1.8" strokeLinejoin="round">
+                  <path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" />
+                </svg>
+              ))}
+            </div>
+            {r.comment && (
+              <p style={{ margin: 0, fontSize: 14, color: "#475467", lineHeight: 1.5 }}>
+                {r.comment}
+              </p>
+            )}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}

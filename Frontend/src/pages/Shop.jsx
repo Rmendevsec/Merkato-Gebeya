@@ -387,15 +387,72 @@ function FilterSection({ title, children }) {
 }
 
 function ProductCard({ product, onAdd }) {
+  const { user } = useAuth();
+  const [wishlisted, setWishlisted] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!user || user.role !== "CUSTOMER") return;
+    api("/customer/wishlist")
+      .then((r) => {
+        const items = r.items || [];
+        setWishlisted(items.some((w) => w.productId === product.id));
+      })
+      .catch(() => {});
+  }, [product.id, user]);
+
+  const toggleWishlist = async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!user) return;
+    if (user.role !== "CUSTOMER") return;
+    setLoading(true);
+    try {
+      const res = await api(`/customer/wishlist/${product.id}`, { method: "POST" });
+      setWishlisted(!!res.added);
+    } catch {}
+    finally { setLoading(false); }
+  };
+
   const img = (product.images?.[0] || product.imageUrl)
-  ? uploadUrl(product.images?.[0] || product.imageUrl)
-  : null;
+    ? uploadUrl(product.images?.[0] || product.imageUrl)
+    : null;
+
   return (
     <article className="sp-product">
       <Link to={`/product/${product.id}`} className="sp-product-img">
         {img ? <img src={img} alt={product.name} loading="lazy" /> : <span>{product.name[0]}</span>}
         {product.oldPrice && <span className="sp-badge">Sale</span>}
       </Link>
+
+      {user?.role === "CUSTOMER" && (
+        <button
+          onClick={toggleWishlist}
+          disabled={loading}
+          style={{
+            position: "absolute",
+            top: 10, right: 10,
+            width: 38, height: 38,
+            borderRadius: "50%",
+            background: "#fff",
+            border: 0,
+            cursor: "pointer",
+            display: "grid",
+            placeItems: "center",
+            boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
+            zIndex: 2,
+          }}
+          aria-label={wishlisted ? "Remove from wishlist" : "Add to wishlist"}
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24"
+            fill={wishlisted ? "#FC5207" : "none"}
+            stroke={wishlisted ? "#FC5207" : "#101828"}
+            strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 21s-7-4.5-7-10a4 4 0 017-2.5A4 4 0 0119 11c0 5.5-7 10-7 10z" />
+          </svg>
+        </button>
+      )}
+
       <div className="sp-product-info">
         <small>{product.merchantProfile?.storeName || "Vendor"}</small>
         <h4>{product.name}</h4>
@@ -410,7 +467,6 @@ function ProductCard({ product, onAdd }) {
     </article>
   );
 }
-
 /* ---------- Styles ---------- */
 
 const spCss = `
@@ -531,4 +587,5 @@ const spCss = `
   .sp-product-info h4{font-size:13px}
   .sp-add-btn{height:36px;font-size:12px}
 }
+.sp-product{position:relative; /* ... rest stays the same */ }
 `;
