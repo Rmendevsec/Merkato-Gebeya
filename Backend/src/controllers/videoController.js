@@ -157,18 +157,25 @@ export const getAllVideos = async (req, res) => {
             merchantProfile: { select: { storeName: true } },
           },
         },
-        _count: {
-          select: { likes: true },
-        },
       },
       orderBy: { createdAt: 'desc' },
       take: 100,
     });
 
+    // Count likes for each video in one query
+    const videoIds = videos.map((v) => v.id);
+    const likeCounts = await prisma.videoLike.groupBy({
+      by: ['videoId'],
+      where: { videoId: { in: videoIds } },
+      _count: true,
+    });
+    const likeMap = Object.fromEntries(
+      likeCounts.map((l) => [l.videoId, l._count])
+    );
+
     const mapped = videos.map((v) => ({
       ...v,
-      likeCount: v._count.likes,
-      _count: undefined,
+      likeCount: likeMap[v.id] || 0,
     }));
 
     res.status(200).json({ count: mapped.length, videos: mapped });

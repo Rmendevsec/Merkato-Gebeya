@@ -386,11 +386,14 @@ function FilterSection({ title, children }) {
   );
 }
 
+
+/* ---------- Styles ---------- */
 function ProductCard({ product, onAdd }) {
   const { user } = useAuth();
   const [wishlisted, setWishlisted] = useState(false);
   const [loading, setLoading] = useState(false);
 
+  /* Check wishlist status on mount — only for customers */
   useEffect(() => {
     if (!user || user.role !== "CUSTOMER") return;
     api("/customer/wishlist")
@@ -404,8 +407,7 @@ function ProductCard({ product, onAdd }) {
   const toggleWishlist = async (e) => {
     e.preventDefault();
     e.stopPropagation();
-    if (!user) return;
-    if (user.role !== "CUSTOMER") return;
+    if (!user || user.role !== "CUSTOMER") return;
     setLoading(true);
     try {
       const res = await api(`/customer/wishlist/${product.id}`, { method: "POST" });
@@ -419,7 +421,7 @@ function ProductCard({ product, onAdd }) {
     : null;
 
   return (
-    <article className="sp-product">
+    <article className="sp-product" style={{ position: "relative" }}>
       <Link to={`/product/${product.id}`} className="sp-product-img">
         {img ? <img src={img} alt={product.name} loading="lazy" /> : <span>{product.name[0]}</span>}
         {product.oldPrice && <span className="sp-badge">Sale</span>}
@@ -429,10 +431,13 @@ function ProductCard({ product, onAdd }) {
         <button
           onClick={toggleWishlist}
           disabled={loading}
+          aria-label={wishlisted ? "Remove from wishlist" : "Add to wishlist"}
           style={{
             position: "absolute",
-            top: 10, right: 10,
-            width: 38, height: 38,
+            top: 10,
+            right: 10,
+            width: 38,
+            height: 38,
             borderRadius: "50%",
             background: "#fff",
             border: 0,
@@ -441,13 +446,19 @@ function ProductCard({ product, onAdd }) {
             placeItems: "center",
             boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
             zIndex: 2,
+            padding: 0,
           }}
-          aria-label={wishlisted ? "Remove from wishlist" : "Add to wishlist"}
         >
-          <svg width="18" height="18" viewBox="0 0 24 24"
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
             fill={wishlisted ? "#FC5207" : "none"}
             stroke={wishlisted ? "#FC5207" : "#101828"}
-            strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
             <path d="M12 21s-7-4.5-7-10a4 4 0 017-2.5A4 4 0 0119 11c0 5.5-7 10-7 10z" />
           </svg>
         </button>
@@ -467,8 +478,6 @@ function ProductCard({ product, onAdd }) {
     </article>
   );
 }
-/* ---------- Styles ---------- */
-
 const spCss = `
 .sp{max-width:1400px;margin:0 auto;padding:20px clamp(16px,3vw,32px) 60px;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#101828}
 .sp *{box-sizing:border-box}
@@ -588,4 +597,5 @@ const spCss = `
   .sp-add-btn{height:36px;font-size:12px}
 }
 .sp-product{position:relative; /* ... rest stays the same */ }
+.sp-product{position:relative;background:#fff;border:1px solid #e6e8ec;border-radius:20px;overflow:hidden;transition:.25s;display:flex;flex-direction:column}
 `;
