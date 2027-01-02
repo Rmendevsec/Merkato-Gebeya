@@ -120,9 +120,16 @@ export const createVideo = async (req, res) => {
     if (error instanceof z.ZodError) {
       return res.status(400).json({ message: 'Validation error', details: error.errors });
     }
-    if (error.code === 'LIMIT_FILE_SIZE') {
-      return res.status(400).json({ message: 'Video too large (max 100 MB)' });
-    }
+  if (error.code === 'LIMIT_FILE_SIZE') {
+  return res.status(400).json({
+    message: 'Video too large. Maximum size is 500 MB.',
+  });
+}
+if (error.code === 'LIMIT_UNEXPECTED_FILE') {
+  return res.status(400).json({
+    message: 'Unexpected file field. The video must be uploaded in the "video" field.',
+  });
+}
     console.error(error);
     res.status(500).json({ message: 'Server error creating video' });
   }
