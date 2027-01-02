@@ -20,6 +20,8 @@ const ICONS = {
   heartOutline: "M12 21s-7-4.5-7-10a4 4 0 017-2.5A4 4 0 0119 11c0 5.5-7 10-7 10z",
   heartFilled: "M12 21s-7-4.5-7-10a4 4 0 017-2.5A4 4 0 0119 11c0 5.5-7 10-7 10z",
   bookmark: "M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z",
+  comment: "M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2v10z",
+  x: "M6 6l12 12M18 6L6 18",
 };
 
 function classifyUrl(url) {
@@ -39,6 +41,7 @@ function pauseIframe(iframe, provider) {
     else if (provider === "vimeo") iframe.contentWindow.postMessage(JSON.stringify({ method: "pause" }), "*");
   } catch {}
 }
+
 function playIframe(iframe, provider) {
   if (!iframe?.contentWindow) return;
   try {
@@ -165,13 +168,21 @@ function VideoCard({ video, index, isActive, muted, onToggleMute, onAddToCart, o
   const [saved, setSaved] = useState(false);
   const [progress, setProgress] = useState(0);
   const [heartPop, setHeartPop] = useState(null);
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [comments, setComments] = useState([]);
+  const [commentCount, setCommentCount] = useState(0);
+  const [commentInput, setCommentInput] = useState("");
+  const [commentBusy, setCommentBusy] = useState(false);
 
   const lastTap = useRef(0);
   const viewed = useRef(false);
   const interactionLoaded = useRef(false);
   const videoEl = useRef(null);
+  const commentBoxRef = useRef(null);
 
-  /* Load user's like + save state on mount */
+  const { user } = useAuth();
+
+  /* Load like/save state */
   useEffect(() => {
     if (interactionLoaded.current || !video.id) return;
     interactionLoaded.current = true;
@@ -186,7 +197,22 @@ function VideoCard({ video, index, isActive, muted, onToggleMute, onAddToCart, o
     api(`/videos/${video.id}/save`, { skipAuth: true })
       .then((r) => setSaved(!!r.saved))
       .catch(() => {});
+
+    api(`/videos/${video.id}/comments`, { skipAuth: true })
+      .then((r) => setCommentCount(r.count || 0))
+      .catch(() => {});
   }, [video.id]);
+
+  /* Load comments when panel opens */
+  useEffect(() => {
+    if (!commentsOpen) return;
+    api(`/videos/${video.id}/comments`, { skipAuth: true })
+      .then((r) => {
+        setComments(r.comments || []);
+        setCommentCount(r.count || 0);
+      })
+      .catch(() => {});
+  }, [commentsOpen, video.id]);
 
   useEffect(() => {
     if (!isActive || viewed.current || !video.id) return;
@@ -200,6 +226,12 @@ function VideoCard({ video, index, isActive, muted, onToggleMute, onAddToCart, o
       videoEl.current.defaultMuted = muted;
     }
   }, [muted]);
+
+  useEffect(() => {
+    if (commentBoxRef.current) {
+      commentBoxRef.current.scrollTop = commentBoxRef.current.scrollHeight;
+    }
+  }, [comments]);
 
   const handleCanPlay = (e) => {
     if (isActive && muted) e.currentTarget.play().catch(() => {});
@@ -225,6 +257,38 @@ function VideoCard({ video, index, isActive, muted, onToggleMute, onAddToCart, o
       const res = await api(`/videos/${video.id}/save`, { method: "POST" });
       setSaved(!!res.saved);
     } catch {}
+  };
+
+  const openComments = (e) => {
+    e?.stopPropagation?.();
+    setCommentsOpen(true);
+  };
+
+  const closeComments = () => setCommentsOpen(false);
+
+  const postComment = async (e) => {
+    e?.preventDefault?.();
+    if (!commentInput.trim() || commentBusy) return;
+    if (!user) {
+      // Navigate to auth
+      window.location.href = "/auth";
+      return;
+    }
+    setCommentBusy(true);
+    try {
+      await api(`/videos/${video.id}/comments`, {
+        method: "POST",
+        body: { message: commentInput.trim() },
+      });
+      setCommentInput("");
+      const r = await api(`/videos/${video.id}/comments`, { skipAuth: true });
+      setComments(r.comments || []);
+      setCommentCount(r.count || 0);
+    } catch (e2) {
+      // Optionally show error
+    } finally {
+      setCommentBusy(false);
+    }
   };
 
   const handleMediaTap = (e) => {
@@ -295,7 +359,7 @@ function VideoCard({ video, index, isActive, muted, onToggleMute, onAddToCart, o
 
         <div className="feed-overlay">
           <div className="feed-meta">
-            <span className="feed-vendor">{video.merchantProfile?.storeName || "Vendor"}</span>
+            <span className="feed-vendor">{video.merchantProfile?.storeName || "Merchant"}</span>
             <h3 className="feed-title">{video.title}</h3>
             {video.description && <p className="feed-desc">{video.description}</p>}
             <span className="feed-views">{video.views || 0} views</span>
@@ -307,6 +371,11 @@ function VideoCard({ video, index, isActive, muted, onToggleMute, onAddToCart, o
                 fill={liked ? "#FC5207" : "none"}
                 stroke={liked ? "#FC5207" : "#fff"} strokeWidth={2} />
               <small>{likeCount}</small>
+            </button>
+
+            <button className="feed-action" onClick={openComments} aria-label="Comments">
+              <Icon d={ICONS.comment} size={24} stroke="#fff" strokeWidth={2} />
+              <small>{commentCount}</small>
             </button>
 
             <button className={`feed-action ${saved ? "saved" : ""}`} onClick={toggleSave} aria-label="Save">
@@ -355,6 +424,56 @@ function VideoCard({ video, index, isActive, muted, onToggleMute, onAddToCart, o
             </div>
           )}
         </div>
+
+        {/* COMMENTS PANEL */}
+        {commentsOpen && (
+          <div className="feed-comments" onClick={(e) => e.stopPropagation()}>
+            <header className="feed-comments-head">
+              <h3>Comments ({commentCount})</h3>
+              <button onClick={closeComments} aria-label="Close">
+                <Icon d={ICONS.x} size={20} stroke="currentColor" strokeWidth={2} />
+              </button>
+            </header>
+
+            <div className="feed-comments-list" ref={commentBoxRef}>
+              {comments.length === 0 ? (
+                <p className="feed-comments-empty">No comments yet. Be the first.</p>
+              ) : (
+                comments.map((c) => (
+                  <div key={c.id} className="feed-comment">
+                    <div className="feed-comment-head">
+                      <strong>{c.userName}</strong>
+                      <span>
+                        {new Date(c.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                      </span>
+                    </div>
+                    <p>{c.message}</p>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <form className="feed-comments-form" onSubmit={postComment}>
+              {!user && (
+                <div className="feed-comments-login">
+                  <a href="/auth">Login</a> to comment
+                </div>
+              )}
+              <div className="feed-comments-input">
+                <input
+                  value={commentInput}
+                  onChange={(e) => setCommentInput(e.target.value)}
+                  placeholder={user ? "Add a comment…" : "Login to comment"}
+                  disabled={!user}
+                  maxLength={500}
+                />
+                <button type="submit" disabled={!user || commentBusy || !commentInput.trim()}>
+                  {commentBusy ? "…" : "Post"}
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
       </div>
     </section>
   );
