@@ -221,12 +221,12 @@ export default function ProductDetail() {
             )}
           </div>
 
-          {product.description && (
-            <div className="pd-desc">
-              <h3>Description</h3>
-              <p>{product.description}</p>
-            </div>
-          )}
+{product.description && (
+  <div className="pd-desc">
+    <h3>Description</h3>
+    <p style={{ whiteSpace: "pre-wrap", lineHeight: 1.7 }}>{product.description}</p>
+  </div>
+)}
 
           {/* Quantity + actions */}
           <div className="pd-actions">
