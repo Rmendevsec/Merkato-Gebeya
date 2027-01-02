@@ -265,8 +265,9 @@ model Video {
   views             Int             @default(0)
   isActive          Boolean         @default(true)
   createdAt         DateTime        @default(now())
-  
 
+  likes   VideoLike[]
+  savedBy SavedVideo[]
   @@index([merchantProfileId])
   @@index([uploaderId])
   @@index([uploaderRole])
@@ -312,7 +313,10 @@ model Review {
   rating            Int
   comment           String?
   createdAt         DateTime        @default(now())
+  driverId String?
+  driver   User? @relation("DriverReviews", fields: [driverId], references: [id], onDelete: SetNull)
 
+  @@index([driverId])
   @@index([productId])
   @@index([merchantProfileId])
   @@index([customerId])
