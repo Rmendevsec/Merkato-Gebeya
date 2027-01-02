@@ -779,12 +779,28 @@ function VideoForm({ products, onDone, onErr }) {
           placeholder="e.g. Habesha Kemis fabric tour"
         />
 
-        <Field
-          label="Description (optional)"
-          value={form.description}
-          onChange={(e) => setForm({ ...form, description: e.target.value })}
-          placeholder="Tell customers what they will see"
-        />
+     <label className="f">
+  <span>Description (supports line breaks)</span>
+  <textarea
+    value={form.description}
+    onChange={(e) => setForm({ ...form, description: e.target.value })}
+    placeholder="Detailed description of your product…"
+    rows={5}
+    style={{
+      padding: "12px 14px",
+      borderRadius: 10,
+      border: "1.5px solid #e6e8ec",
+      background: "#f8f9fa",
+      font: "inherit",
+      fontSize: 14,
+      fontFamily: "inherit",
+      resize: "vertical",
+      outline: "none",
+      width: "100%",
+      minHeight: 100,
+    }}
+  />
+</label>
 
         {mode === "url" && (
           <Field
