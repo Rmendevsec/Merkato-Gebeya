@@ -434,3 +434,99 @@ export const getStreamById = async (req, res) => {
     res.status(500).json({ message: 'Server error fetching stream' });
   }
 };
+/* ============================================================
+   VIDEO COMMENTS
+   ============================================================ */
+
+export const listVideoComments = async (req, res) => {
+  try {
+    const { id: videoId } = req.params;
+    const comments = await prisma.videoComment.findMany({
+      where: { videoId },
+      orderBy: { createdAt: 'asc' },
+      take: 200,
+    });
+    res.json({ count: comments.length, comments });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: 'Server error loading comments' });
+  }
+};
+
+export const postVideoComment = async (req, res) => {
+  try {
+    const { id: videoId } = req.params;
+    const { message } = req.body || {};
+
+    if (!message || !message.trim()) {
+      return res.status(400).json({ message: 'Message is required' });
+    }
+    if (message.length > 500) {
+      return res.status(400).json({ message: 'Message too long (max 500)' });
+    }
+
+    const video = await prisma.video.findUnique({ where: { id: videoId } });
+    if (!video) return res.status(404).json({ message: 'Video not found' });
+
+    const user = await prisma.user.findUnique({
+      where: { id: req.user.id },
+      select: {
+        phone: true,
+        role: true,
+        name: true,
+        merchantProfile: { select: { storeName: true } },
+      },
+    });
+
+    const userName = displayName(user);
+
+    const comment = await prisma.videoComment.create({
+      data: {
+        videoId,
+        userId: req.user.id,
+        userName,
+        userRole: user.role,
+        message: message.trim(),
+      },
+    });
+
+    res.status(201).json({ message: 'Comment posted', comment });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: 'Server error posting comment' });
+  }
+};
+
+export const deleteVideoComment = async (req, res) => {
+  try {
+    const { commentId } = req.params;
+    const comment = await prisma.videoComment.findUnique({ where: { id: commentId } });
+    if (!comment) return res.status(404).json({ message: 'Comment not found' });
+
+    if (comment.userId !== req.user.id && req.user.role !== 'ADMIN') {
+      return res.status(403).json({ message: 'Not allowed' });
+    }
+
+    await prisma.videoComment.delete({ where: { id: commentId } });
+    res.json({ message: 'Comment deleted' });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+/* ---------- Display name helper ---------- */
+
+function displayName(user) {
+  if (!user) return 'Guest';
+  if (user.role === 'MERCHANT') {
+    const s = user.merchantProfile?.storeName || '';
+    if (s && !s.startsWith('Store-+')) return s;
+    return 'Merchant';
+  }
+  if (user.role === 'DRIVER') {
+    return user.name || `Driver ${user.phone.slice(-4)}`;
+  }
+  if (user.name) return user.name;
+  return `Customer ${user.phone.slice(-4)}`;
+}
