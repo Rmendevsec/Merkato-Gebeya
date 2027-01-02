@@ -276,7 +276,19 @@ model Video {
   @@index([uploaderId])
   @@index([uploaderRole])
 }
+model VideoComment {
+  id        String   @id @default(uuid())
+  videoId   String
+  video     Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userName  String
+  userRole  String
+  message   String
+  createdAt DateTime @default(now())
 
+  @@index([videoId, createdAt])
+}
 
 model Address {
   id          String   @id @default(uuid())
