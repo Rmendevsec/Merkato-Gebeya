@@ -7,6 +7,8 @@ const registerSchema = z.object({
   email: z.string().email().optional(),
   phone: z.string().min(10),
   password: z.string().min(8, 'Password must be at least 8 characters'),
+  name: z.string().min(2).max(100).optional(),
+  storeName: z.string().min(2).max(100).optional(),
 });
 
 const loginSchema = z.object({
@@ -39,15 +41,35 @@ const createUser = async (req, res, assignedRole) => {
 
     const salt = await bcrypt.genSalt(10);
     const passwordHash = await bcrypt.hash(validatedData.password, salt);
+const user = await prisma.user.create({
+  data: {
+    phone: validatedData.phone,
+    email: validatedData.email,
+    passwordHash,
+    role: assignedRole,
+    name: validatedData.name || null,
+  }
+});
 
-    const user = await prisma.user.create({
-      data: {
-        phone: validatedData.phone,
-        email: validatedData.email,
-        passwordHash,
-        role: assignedRole, 
-      }
-    });
+if (assignedRole === 'MERCHANT') {
+  await prisma.merchantProfile.create({
+    data: {
+      userId: user.id,
+      storeName: validatedData.storeName || validatedData.name || `Merchant ${validatedData.phone.slice(-4)}`,
+      isApproved: false
+    }
+  });
+}
+
+if (assignedRole === 'MERCHANT') {
+  await prisma.merchantProfile.create({
+    data: {
+      userId: user.id,
+      storeName: `Store-${validatedData.phone}`,
+      isApproved: false
+    }
+  });
+}
 
     if (assignedRole === 'MERCHANT') {
       await prisma.merchantProfile.create({
