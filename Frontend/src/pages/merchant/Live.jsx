@@ -8,18 +8,19 @@ const ICE_SERVERS = [{ urls: "stun:stun.l.google.com:19302" }];
 
 export default function MerchantLive() {
   const [myLive, setMyLive] = useState(null);
-  const [status, setStatus] = useState("idle"); // idle | starting | live | ending
+  const [status, setStatus] = useState("idle");
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [viewerCount, setViewerCount] = useState(0);
+  const [chat, setChat] = useState([]);
   const [showUrlForm, setShowUrlForm] = useState(false);
 
   const localVideoRef = useRef(null);
   const mediaStreamRef = useRef(null);
   const socketRef = useRef(null);
-  const peerConnectionsRef = useRef(new Map()); // viewerId → RTCPeerConnection
+  const peerConnectionsRef = useRef(new Map());
+  const chatBoxRef = useRef(null);
 
-  /* On mount — check if already live */
   useEffect(() => {
     api("/videos/live")
       .then((r) => {
@@ -32,12 +33,35 @@ export default function MerchantLive() {
       .catch(() => {});
   }, []);
 
-  /* Cleanup on unmount */
+  useEffect(() => { return () => cleanup(); }, []);
+
+  /* ---------- Chat polling ---------- */
   useEffect(() => {
-    return () => {
-      cleanup();
+    if (!myLive?.id) return;
+    const load = () => {
+      api(`/videos/live/${myLive.id}/chat`, { skipAuth: true })
+        .then((r) => setChat(r.messages || []))
+        .catch(() => {});
     };
-  }, []);
+    load();
+    const t = setInterval(load, 2500);
+    return () => clearInterval(t);
+  }, [myLive?.id]);
+
+  /* ---------- Viewer count polling ---------- */
+  useEffect(() => {
+    if (!myLive?.id || status !== "live") return;
+    const t = setInterval(() => {
+      api(`/videos/live/${myLive.id}`, { skipAuth: true })
+        .then((s) => setViewerCount(s.viewerCount || 0))
+        .catch(() => {});
+    }, 4000);
+    return () => clearInterval(t);
+  }, [myLive?.id, status]);
+
+  useEffect(() => {
+    if (chatBoxRef.current) chatBoxRef.current.scrollTop = chatBoxRef.current.scrollHeight;
+  }, [chat]);
 
   const cleanup = () => {
     if (mediaStreamRef.current) {
@@ -54,20 +78,13 @@ export default function MerchantLive() {
     }
   };
 
-  /* ---------- Go live with camera ---------- */
-
   const goLive = async () => {
-    setErr("");
-    setMsg("");
-    setStatus("starting");
-
+    setErr(""); setMsg(""); setStatus("starting");
     try {
-      // 1. Get camera + mic
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { width: { ideal: 1280 }, height: { ideal: 720 } },
         audio: true,
       });
-
       mediaStreamRef.current = stream;
       if (localVideoRef.current) {
         localVideoRef.current.srcObject = stream;
@@ -75,72 +92,45 @@ export default function MerchantLive() {
         await localVideoRef.current.play().catch(() => {});
       }
 
-      // 2. Create LiveStream record in DB (streamUrl is placeholder)
       const { stream: created } = await api("/videos/live/start", {
         method: "POST",
-        body: {
-          title: "Live from camera",
-          description: "Streaming live from my camera",
-          streamUrl: "webrtc://live", // placeholder — actual video comes via WebRTC
-        },
+        body: { title: "Live from camera", description: "Streaming live", streamUrl: "webrtc://live" },
       });
-
       setMyLive(created);
 
-      // 3. Connect socket
       const token = session.access;
       const socket = io(SOCKET_URL, { auth: { token } });
       socketRef.current = socket;
 
-      socket.on("connect", () => {
-        socket.emit("live_start", { streamId: created.id });
-      });
+      socket.on("connect", () => socket.emit("live_start", { streamId: created.id }));
 
-      /* Viewer wants to watch → create offer */
       socket.on("viewer_request", async ({ viewerId, streamId }) => {
         if (streamId !== created.id) return;
         try {
           const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
-
-          // Add camera/mic tracks
           stream.getTracks().forEach((track) => pc.addTrack(track, stream));
-
           pc.onicecandidate = (e) => {
-            if (e.candidate) {
-              socket.emit("webrtc_ice", {
-                targetId: viewerId,
-                streamId,
-                candidate: e.candidate,
-              });
-            }
+            if (e.candidate) socket.emit("webrtc_ice", { targetId: viewerId, streamId, candidate: e.candidate });
           };
-
           peerConnectionsRef.current.set(viewerId, pc);
-
           const offer = await pc.createOffer();
           await pc.setLocalDescription(offer);
           socket.emit("webrtc_offer", { viewerId, streamId, offer });
-        } catch (e) {
-          console.error("Failed to create offer:", e);
-        }
+        } catch (e) { console.error(e); }
       });
 
       socket.on("webrtc_answer", async ({ viewerId, answer }) => {
         const pc = peerConnectionsRef.current.get(viewerId);
-        if (pc) {
-          try { await pc.setRemoteDescription(answer); } catch (e) { console.error(e); }
-        }
+        if (pc) try { await pc.setRemoteDescription(answer); } catch (e) { console.error(e); }
       });
 
       socket.on("webrtc_ice", ({ fromId, candidate }) => {
         const pc = peerConnectionsRef.current.get(fromId);
-        if (pc && candidate) {
-          pc.addIceCandidate(candidate).catch(() => {});
-        }
+        if (pc && candidate) pc.addIceCandidate(candidate).catch(() => {});
       });
 
       setStatus("live");
-      setMsg("You are live! Share the stream to invite viewers.");
+      setMsg("You are live! Customers watching will appear here.");
     } catch (e) {
       console.error(e);
       cleanup();
@@ -149,29 +139,22 @@ export default function MerchantLive() {
     }
   };
 
-  /* ---------- End live ---------- */
-
   const endLive = async () => {
     if (!confirm("End your live stream?")) return;
     setStatus("ending");
     try {
       if (myLive) {
         await api(`/videos/live/${myLive.id}/end`, { method: "PATCH" }).catch(() => {});
-        if (socketRef.current) {
-          socketRef.current.emit("live_end", { streamId: myLive.id });
-        }
+        if (socketRef.current) socketRef.current.emit("live_end", { streamId: myLive.id });
       }
       cleanup();
       setMyLive(null);
       setViewerCount(0);
+      setChat([]);
       setStatus("idle");
       setMsg("Stream ended");
-    } catch (e) {
-      setErr(e.message || "Failed to end stream");
-    }
+    } catch (e) { setErr(e.message || "Failed to end stream"); }
   };
-
-  /* ---------- External URL live (fallback) ---------- */
 
   const startUrlLive = async (form) => {
     setErr("");
@@ -181,112 +164,113 @@ export default function MerchantLive() {
       setStatus("live");
       setMsg("You are live with external stream");
       setShowUrlForm(false);
-    } catch (e) {
-      setErr(e.message || "Failed to start");
-    }
+    } catch (e) { setErr(e.message || "Failed to start"); }
   };
+
+  const isLive = status === "live";
 
   return (
     <main className="wrap">
-      <header style={{
-        display: "flex", justifyContent: "space-between", alignItems: "center",
-        gap: 12, flexWrap: "wrap", marginBottom: 20,
-      }}>
+      <style>{liveCss}</style>
+
+      <header className="mrl-head">
         <div>
-          <h1 style={{ margin: 0 }}>Go Live</h1>
-          <p className="muted small" style={{ margin: "4px 0 0" }}>
-            Stream live from your camera — customers watch inside the platform
-          </p>
+          <h1 className="mrl-title">Go Live</h1>
+          <p className="muted small">Stream live from your camera — customers watch inside the platform</p>
         </div>
       </header>
 
       <Msg ok={msg} err={err} />
 
-      {/* Camera preview — always visible when live */}
-      <div style={{
-        position: "relative",
-        aspectRatio: "16/9",
-        background: "#000",
-        borderRadius: 20,
-        overflow: "hidden",
-        marginBottom: 16,
-        display: status === "live" || status === "starting" ? "block" : "none",
-      }}>
-        <video
-          ref={localVideoRef}
-          autoPlay
-          playsInline
-          muted
-          style={{ width: "100%", height: "100%", objectFit: "cover" }}
-        />
-        {status === "live" && (
-          <div style={{
-            position: "absolute", top: 16, left: 16,
-            display: "inline-flex", alignItems: "center", gap: 8,
-            background: "#ef4444", color: "#fff",
-            padding: "6px 14px", borderRadius: 99,
-            fontSize: 12, fontWeight: 800, letterSpacing: 0.5,
-          }}>
-            <span style={{
-              width: 8, height: 8, borderRadius: "50%", background: "#fff",
-              animation: "pulse 1.5s infinite",
-            }} />
-            LIVE
+      {!isLive && status !== "starting" ? (
+        <Card>
+          <h3 style={{ marginTop: 0 }}>Start streaming</h3>
+          <p className="muted">
+            Your camera and microphone will be used. Customers watch live inside the platform — no external links needed.
+          </p>
+          <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 16 }}>
+            <Btn onClick={goLive}>Start camera live</Btn>
+            <Btn variant="line" onClick={() => setShowUrlForm((s) => !s)}>
+              {showUrlForm ? "Cancel" : "Use external URL instead"}
+            </Btn>
           </div>
-        )}
-        {viewerCount > 0 && (
-          <div style={{
-            position: "absolute", top: 16, right: 16,
-            background: "rgba(0,0,0,0.7)", color: "#fff",
-            padding: "6px 14px", borderRadius: 99,
-            fontSize: 12, fontWeight: 600,
-          }}>
-            {viewerCount} watching
-          </div>
-        )}
-      </div>
-
-      {/* Controls */}
-      <Card>
-        {status === "idle" && (
-          <>
-            <h3 style={{ marginTop: 0 }}>Start streaming</h3>
-            <p className="muted">
-              Your camera and microphone will be used. Customers watch live inside the platform — no external links needed.
-            </p>
-            <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 16 }}>
-              <Btn onClick={goLive}>Start camera live</Btn>
-              <Btn variant="line" onClick={() => setShowUrlForm((s) => !s)}>
-                {showUrlForm ? "Cancel" : "Use external URL instead"}
-              </Btn>
+          {showUrlForm && <UrlLiveForm onSubmit={startUrlLive} onErr={setErr} />}
+        </Card>
+      ) : (
+        <div className="mrl-grid">
+          {/* LEFT — Camera + Controls */}
+          <div className="mrl-main">
+            <div className="mrl-player">
+              <video
+                ref={localVideoRef}
+                autoPlay
+                playsInline
+                muted
+                className="mrl-video"
+              />
+              {isLive && (
+                <div className="mrl-live-badge">
+                  <span className="mrl-live-dot" />
+                  LIVE
+                </div>
+              )}
+              {viewerCount > 0 && (
+                <div className="mrl-viewers">{viewerCount} watching</div>
+              )}
+              {status === "starting" && (
+                <div className="mrl-connecting">
+                  <div className="spinner" />
+                  <span>Starting camera…</span>
+                </div>
+              )}
             </div>
 
-            {showUrlForm && (
-              <UrlLiveForm onSubmit={startUrlLive} onErr={setErr} />
+            {isLive && (
+              <div className="mrl-controls">
+                <div>
+                  <strong>{myLive?.title || "Live stream"}</strong>
+                  <div className="muted small">
+                    Started {myLive?.startedAt ? new Date(myLive.startedAt).toLocaleTimeString() : "just now"}
+                  </div>
+                </div>
+                <Btn variant="danger" onClick={endLive}>End live</Btn>
+              </div>
             )}
-          </>
-        )}
+          </div>
 
-        {status === "starting" && (
-          <p className="muted">Starting your camera stream…</p>
-        )}
-
-        {status === "live" && (
-          <>
-            <h3 style={{ marginTop: 0 }}>You are live</h3>
-            <p className="muted">
-              {myLive?.title || "Live stream"} · Started {myLive?.startedAt ? new Date(myLive.startedAt).toLocaleTimeString() : "just now"}
-            </p>
-            <div style={{ display: "flex", gap: 12, marginTop: 16 }}>
-              <Btn variant="danger" onClick={endLive}>End live</Btn>
-            </div>
-          </>
-        )}
-
-        {status === "ending" && (
-          <p className="muted">Ending stream…</p>
-        )}
-      </Card>
+          {/* RIGHT — Live chat */}
+          {isLive && (
+            <aside className="mrl-chat">
+              <div className="mrl-chat-head">
+                <h3>Live chat</h3>
+                <span className="mrl-chat-count">{chat.length}</span>
+              </div>
+              <div className="mrl-chat-body" ref={chatBoxRef}>
+                {chat.length === 0 ? (
+                  <p className="mrl-chat-empty">
+                    No messages yet. Customers will appear here when they comment.
+                  </p>
+                ) : (
+                  chat.map((m) => (
+                    <div key={m.id} className="mrl-chat-msg">
+                      <div className="mrl-chat-msg-head">
+                        <strong>{m.userName}</strong>
+                        <span>
+                          {new Date(m.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                        </span>
+                      </div>
+                      <p>{m.message}</p>
+                    </div>
+                  ))
+                )}
+              </div>
+              <div className="mrl-chat-foot">
+                Viewers can comment on their watch page
+              </div>
+            </aside>
+          )}
+        </div>
+      )}
     </main>
   );
 }
@@ -307,15 +291,13 @@ function UrlLiveForm({ onSubmit, onErr }) {
         streamUrl: form.streamUrl.trim(),
         thumbnailUrl: form.thumbnailUrl.trim() || undefined,
       });
-    } finally {
-      setBusy(false);
-    }
+    } finally { setBusy(false); }
   };
 
   return (
     <form onSubmit={submit} className="stack" style={{ marginTop: 16 }}>
       <Field label="Title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Flash sale" />
-      <Field label="Stream URL (HLS / YouTube embed)" value={form.streamUrl} onChange={(e) => setForm({ ...form, streamUrl: e.target.value })} placeholder="https://..." />
+      <Field label="Stream URL" value={form.streamUrl} onChange={(e) => setForm({ ...form, streamUrl: e.target.value })} placeholder="https://..." />
       <Field label="Thumbnail URL" value={form.thumbnailUrl} onChange={(e) => setForm({ ...form, thumbnailUrl: e.target.value })} />
       <Field label="Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
       <div style={{ display: "flex", justifyContent: "flex-end" }}>
@@ -324,3 +306,34 @@ function UrlLiveForm({ onSubmit, onErr }) {
     </form>
   );
 }
+
+const liveCss = `
+.mrl-head{margin-bottom:20px}
+.mrl-title{margin:0;font-size:26px;font-weight:800}
+.mrl-grid{display:grid;grid-template-columns:1fr 340px;gap:20px;align-items:start}
+.mrl-main{min-width:0}
+.mrl-player{position:relative;aspect-ratio:16/9;background:#000;border-radius:20px;overflow:hidden;box-shadow:0 20px 50px -20px rgba(0,0,0,0.4)}
+.mrl-video{width:100%;height:100%;object-fit:cover;display:block}
+.mrl-live-badge{position:absolute;top:16px;left:16px;display:inline-flex;align-items:center;gap:8px;background:#ef4444;color:#fff;padding:6px 14px;border-radius:99px;font-size:12px;font-weight:800;letter-spacing:0.5px}
+.mrl-live-dot{width:8px;height:8px;border-radius:50%;background:#fff;animation:mrlPulse 1.5s infinite}
+@keyframes mrlPulse{0%,100%{opacity:1}50%{opacity:0.4}}
+.mrl-viewers{position:absolute;top:16px;right:16px;background:rgba(0,0,0,0.75);color:#fff;padding:6px 14px;border-radius:99px;font-size:12px;font-weight:600;backdrop-filter:blur(6px)}
+.mrl-connecting{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(0,0,0,0.7);color:#fff;font-size:14px;font-weight:600}
+.mrl-controls{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 0}
+.mrl-chat{background:#fff;border:1px solid #e6e8ec;border-radius:20px;display:flex;flex-direction:column;height:calc(100vh - 200px);max-height:620px;min-height:420px;position:sticky;top:90px}
+.mrl-chat-head{display:flex;justify-content:space-between;align-items:center;padding:16px 18px;border-bottom:1px solid #e6e8ec}
+.mrl-chat-head h3{margin:0;font-size:15px;font-weight:800}
+.mrl-chat-count{background:#f0f1f3;color:#667085;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:700}
+.mrl-chat-body{flex:1;overflow-y:auto;padding:14px 18px;display:flex;flex-direction:column;gap:10px}
+.mrl-chat-empty{color:#98a2b3;font-size:13px;text-align:center;margin:40px 0}
+.mrl-chat-msg{background:#f5f6f8;border-radius:12px;padding:8px 12px;max-width:90%;align-self:flex-start;animation:mrlMsgIn 0.3s}
+@keyframes mrlMsgIn{from{opacity:0;transform:translateY(6px)}}
+.mrl-chat-msg-head{display:flex;justify-content:space-between;gap:12px;margin-bottom:3px;font-size:11px;color:#667085}
+.mrl-chat-msg-head strong{color:#101828;font-weight:700;font-size:12px}
+.mrl-chat-msg p{margin:0;font-size:13px;line-height:1.4;color:#101828;word-break:break-word}
+.mrl-chat-foot{padding:12px 18px;border-top:1px solid #e6e8ec;font-size:12px;color:#98a2b3;text-align:center}
+@media (max-width:900px){
+  .mrl-grid{grid-template-columns:1fr}
+  .mrl-chat{position:static;height:400px;max-height:50vh}
+}
+`;
