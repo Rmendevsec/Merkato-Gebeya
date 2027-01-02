@@ -15,7 +15,6 @@ import customerRoutes from './routes/customerRoutes.js';
 import payoutRoutes from './routes/payoutRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import reviewRoutes from './routes/reviewRoutes.js';
-import multer from 'multer';
 const app = express();
 
 app.use(helmet({ crossOriginResourcePolicy: false })); 
@@ -38,7 +37,7 @@ app.get('/', (req, res) => {
 });
 import multer from 'multer';
 
-// Multer-specific error handler
+
 app.use((err, req, res, next) => {
   if (err instanceof multer.MulterError) {
     if (err.code === 'LIMIT_FILE_SIZE') {
