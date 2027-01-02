@@ -14,7 +14,7 @@ import profileRoutes from './routes/profileRoutes.js';
 import customerRoutes from './routes/customerRoutes.js';
 import payoutRoutes from './routes/payoutRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
-
+import reviewRoutes from './routes/reviewRoutes.js';
 const app = express();
 
 app.use(helmet({ crossOriginResourcePolicy: false })); 
@@ -42,6 +42,8 @@ app.use((err, req, res, next) => {
 });
 app.use('/api/profile', profileRoutes);
 app.use('/api/customer', customerRoutes);
+app.use('/api/reviews', reviewRoutes);
+
 app.use('/api/payouts', payoutRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use((err, req, res, next) => {

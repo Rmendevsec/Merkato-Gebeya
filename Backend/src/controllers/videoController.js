@@ -151,20 +151,27 @@ export const getAllVideos = async (req, res) => {
         merchantProfile: { select: { storeName: true } },
         product: {
           select: {
-            id: true,
-            name: true,
-            price: true,
-            stock: true,
-            imageUrl: true,
+            id: true, name: true, price: true, stock: true,
+            imageUrl: true, images: true,
             merchantProfileId: true,
             merchantProfile: { select: { storeName: true } },
           },
+        },
+        _count: {
+          select: { likes: true },
         },
       },
       orderBy: { createdAt: 'desc' },
       take: 100,
     });
-    res.status(200).json({ count: videos.length, videos });
+
+    const mapped = videos.map((v) => ({
+      ...v,
+      likeCount: v._count.likes,
+      _count: undefined,
+    }));
+
+    res.status(200).json({ count: mapped.length, videos: mapped });
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: 'Server error fetching videos' });
