@@ -1,3 +1,7 @@
+import {
+
+  listVideoComments, postVideoComment, deleteVideoComment,
+} from '../controllers/videoController.js';
 import express from 'express';
 import multer from 'multer';
 import path from 'path';
@@ -80,5 +84,8 @@ router.delete('/:id', protect, authorize('CUSTOMER', 'MERCHANT', 'ADMIN'), delet
 /* Live streaming control */
 router.post('/live/start', protect, authorize('MERCHANT'), startLive);
 router.patch('/live/:id/end', protect, authorize('MERCHANT'), endLive);
-
+/* ---------- Video comments (public read, auth write) ---------- */
+router.get('/:id/comments', listVideoComments);
+router.post('/:id/comments', protect, postVideoComment);
+router.delete('/comments/:commentId', protect, deleteVideoComment);
 export default router;
