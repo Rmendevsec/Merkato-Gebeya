@@ -60,6 +60,7 @@ model User {
   payoutRequests PayoutRequest[]
   videoLikes   VideoLike[]
   savedVideos  SavedVideo[]
+  reviewsReceived Review[] @relation("DriverReviews")
   reviewsGiven Review[]
 }
 
