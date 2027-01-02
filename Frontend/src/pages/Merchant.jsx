@@ -465,14 +465,25 @@ function NewProductForm({ onDone, onErr }) {
               onChange={(e) => setForm({ ...form, stock: e.target.value })}
             />
           </div>
-          <div className="f">
-            <span>Category</span>
-            <input
-              value={form.category}
-              onChange={(e) => setForm({ ...form, category: e.target.value })}
-              placeholder="Electronics"
-            />
-          </div>
+    <div className="f">
+  <span>Category</span>
+  <select
+    value={form.category}
+    onChange={(e) => setForm({ ...form, category: e.target.value })}
+  >
+    <option value="">Select category</option>
+    <option value="Electronics">Electronics</option>
+    <option value="Fashion">Fashion</option>
+    <option value="Shoes">Shoes</option>
+    <option value="Food">Food</option>
+    <option value="Sport">Sport</option>
+    <option value="Health & beauty">Health &amp; beauty</option>
+    <option value="Books & Education">Books &amp; Education</option>
+    <option value="Vehicle">Vehicle</option>
+    <option value="Home">Home</option>
+    <option value="Other">Other</option>
+  </select>
+</div>
         </div>
 
         <div className="f">
