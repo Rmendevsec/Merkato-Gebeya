@@ -278,7 +278,22 @@ export default function ProductDetail() {
                 <Icon d={ICONS.store} size={18} />
               </div>
               <div>
-                <small>Sold by</small>
+                <Link to={`/store/${product.merchantProfile.id}`} className="pd-merchant" style={{ textDecoration: "none", color: "inherit" }}>
+  <div className="pd-merchant-icon">
+    <Icon d={ICONS.store} size={18} />
+  </div>
+  <div style={{ flex: 1 }}>
+    <small>Sold by</small>
+    <strong style={{ color: "#FC5207" }}>{product.merchantProfile.storeName}</strong>
+    <div style={{ fontSize: 11, color: "#667085", marginTop: 2 }}>Tap to see all their products →</div>
+  </div>
+  {product.merchantProfile.rating && (
+    <div className="pd-merchant-rating">
+      <Icon d={ICONS.star} size={14} fill="#f59e0b" stroke="#f59e0b" />
+      {product.merchantProfile.rating.toFixed(1)}
+    </div>
+  )}
+</Link>
                 <strong>{product.merchantProfile.storeName}</strong>
               </div>
               {product.merchantProfile.rating && (

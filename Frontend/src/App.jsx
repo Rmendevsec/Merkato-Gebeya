@@ -1,3 +1,4 @@
+import MerchantStore from "./pages/MerchantStore.jsx";
 import ProductDetail from "./pages/ProductDetail.jsx";
 import AdminOrders from "./pages/admin/Orders.jsx";
 import AdminPayouts from "./pages/admin/Payouts.jsx";
@@ -68,6 +69,7 @@ export default function App() {
         <Route path="/admin/users" element={guard(["ADMIN"], <AdminUsers />)} />
 <Route path="/profile" element={
   <RequireRole roles={["CUSTOMER", "MERCHANT", "DRIVER", "ADMIN"]}>
+    <Route path="/store/:id" element={<MerchantStore />} />
     <ProfilePage />
   </RequireRole>
 } />
