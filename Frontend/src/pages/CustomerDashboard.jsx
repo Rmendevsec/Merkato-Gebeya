@@ -103,10 +103,7 @@ function MyVideos() {
   return (
     <>
       <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 12 }}>
-        <h3 style={{ margin: 0 }}>My videos ({videos.length})</h3>
-        <button className="b" onClick={() => setShowForm((s) => !s)}>
-          {showForm ? "Close" : "+ Upload video"}
-        </button>
+    
       </div>
 
       {showForm && (

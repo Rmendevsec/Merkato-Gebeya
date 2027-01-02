@@ -55,7 +55,7 @@ model User {
   videos         Video[]
   addresses      Address[]
   wishlist       Wishlist[]
-  reviews        Review[]
+  
   notifications  Notification[]
   payoutRequests PayoutRequest[]
   videoLikes   VideoLike[]
@@ -303,25 +303,30 @@ model Wishlist {
 }
 
 model Review {
-  id                String          @id @default(uuid())
-  customerId String
-  customer   User @relation("CustomerReviews", fields: [customerId], references: [id], onDelete: Cascade)
-  productId         String?
-  product           Product?        @relation(fields: [productId], references: [id], onDelete: Cascade)
-  merchantProfileId String?
-  merchantProfile   MerchantProfile? @relation(fields: [merchantProfileId], references: [id], onDelete: Cascade)
-  orderId           String?
-  order             Order?          @relation(fields: [orderId], references: [id], onDelete: SetNull)
-  rating            Int
-  comment           String?
-  createdAt         DateTime        @default(now())
-  driverId String?
-  driver   User? @relation("DriverReviews", fields: [driverId], references: [id], onDelete: SetNull)
+  id                 String          @id @default(uuid())
+  customerId         String
+  customer           User            @relation("CustomerReviews", fields: [customerId], references: [id], onDelete: Cascade)
 
-  @@index([driverId])
+  productId          String?
+  product            Product?        @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  merchantProfileId  String?
+  merchantProfile    MerchantProfile? @relation(fields: [merchantProfileId], references: [id], onDelete: Cascade)
+
+  driverId           String?
+  driver             User?           @relation("DriverReviews", fields: [driverId], references: [id], onDelete: SetNull)
+
+  orderId            String?
+  order              Order?          @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  rating             Int
+  comment            String?
+  createdAt          DateTime        @default(now())
+
   @@index([productId])
   @@index([merchantProfileId])
   @@index([customerId])
+  @@index([driverId])
 }
 
 model PayoutRequest {

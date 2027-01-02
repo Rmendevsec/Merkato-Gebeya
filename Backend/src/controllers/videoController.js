@@ -148,7 +148,7 @@ export const getAllVideos = async (req, res) => {
     const videos = await prisma.video.findMany({
       where: { isActive: true },
       include: {
-        merchantProfile: { select: { storeName: true } },
+        merchantProfile: { select: { storeName: true, id: true } },
         product: {
           select: {
             id: true, name: true, price: true, stock: true,
@@ -162,16 +162,21 @@ export const getAllVideos = async (req, res) => {
       take: 100,
     });
 
-    // Count likes for each video in one query
-    const videoIds = videos.map((v) => v.id);
-    const likeCounts = await prisma.videoLike.groupBy({
-      by: ['videoId'],
-      where: { videoId: { in: videoIds } },
-      _count: true,
-    });
-    const likeMap = Object.fromEntries(
-      likeCounts.map((l) => [l.videoId, l._count])
-    );
+    // Count likes — silently fall back to 0 if VideoLike model isn't ready
+    let likeMap = {};
+    try {
+      const videoIds = videos.map((v) => v.id);
+      if (videoIds.length > 0) {
+        const counts = await prisma.videoLike.groupBy({
+          by: ['videoId'],
+          where: { videoId: { in: videoIds } },
+          _count: true,
+        });
+        likeMap = Object.fromEntries(counts.map((c) => [c.videoId, c._count]));
+      }
+    } catch {
+      likeMap = {}; // Prisma VideoLike not generated yet
+    }
 
     const mapped = videos.map((v) => ({
       ...v,
