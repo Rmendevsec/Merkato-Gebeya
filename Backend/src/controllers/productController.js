@@ -375,3 +375,50 @@ export const incrementProductView = async (req, res) => {
     res.json({ ok: false });
   }
 };
+
+export const getMerchantStore = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const merchant = await prisma.merchantProfile.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        storeName: true,
+        rating: true,
+        createdAt: true,
+        _count: { select: { products: true, liveStreams: true } },
+        user: { select: { phone: true } },
+      },
+    });
+
+    if (!merchant) return res.status(404).json({ message: "Merchant not found" });
+
+    const products = await prisma.product.findMany({
+      where: { merchantProfileId: id, isActive: true },
+      orderBy: { createdAt: "desc" },
+      include: {
+        merchantProfile: { select: { storeName: true, rating: true } },
+      },
+    });
+
+    // Get merchant's reviews aggregate
+    const reviews = await prisma.review.aggregate({
+      where: { merchantProfileId: id },
+      _avg: { rating: true },
+      _count: true,
+    });
+
+    res.json({
+      merchant: {
+        ...merchant,
+        avgReviewRating: reviews._avg.rating || null,
+        totalReviews: reviews._count,
+      },
+      products,
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Server error fetching store" });
+  }
+};

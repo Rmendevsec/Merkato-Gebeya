@@ -1,3 +1,4 @@
+import { getMerchantStore } from '../controllers/productController.js';
 import express from 'express';
 import multer from 'multer';
 import path from 'path';
@@ -53,6 +54,8 @@ router.post(
   ]),
   createProduct
 );
+router.get('/merchant/:id', getMerchantStore);
+
 
 router.get('/my-products', protect, authorize('MERCHANT'), getMyProducts);
 
