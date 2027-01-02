@@ -52,12 +52,15 @@ model User {
   createdAt           DateTime             @default(now())
   updatedAt           DateTime             @updatedAt
   passwordResetTokens PasswordResetToken[]
-    videos         Video[]
+  videos         Video[]
   addresses      Address[]
   wishlist       Wishlist[]
   reviews        Review[]
   notifications  Notification[]
   payoutRequests PayoutRequest[]
+  videoLikes   VideoLike[]
+  savedVideos  SavedVideo[]
+  reviewsGiven Review[]
 }
 
 model KYCProfile {
@@ -262,6 +265,7 @@ model Video {
   views             Int             @default(0)
   isActive          Boolean         @default(true)
   createdAt         DateTime        @default(now())
+  
 
   @@index([merchantProfileId])
   @@index([uploaderId])
