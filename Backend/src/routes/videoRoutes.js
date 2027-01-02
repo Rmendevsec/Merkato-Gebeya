@@ -37,9 +37,11 @@ const videoFilter = (req, file, cb) => {
 };
 
 const uploadVideo = multer({
-  storage,
+  storage: videoStorage,
   fileFilter: videoFilter,
-  limits: { fileSize: 100 * 1024 * 1024 },
+  limits: {
+    fileSize: 500 * 1024 * 1024,
+  },
 });
 
 /* Public reads */
