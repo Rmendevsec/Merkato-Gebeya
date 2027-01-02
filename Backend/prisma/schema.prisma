@@ -41,7 +41,7 @@ model User {
   passwordHash String
   role         Role    @default(CUSTOMER)
   isVerified   Boolean @default(false)
-
+  name String?
   kycProfile      KYCProfile?
   vehicles        Vehicle[]
   driverProfile   DriverProfile?
@@ -62,6 +62,8 @@ model User {
   savedVideos  SavedVideo[]
   reviewsGiven     Review[] @relation("CustomerReviews")
   reviewsReceived  Review[] @relation("DriverReviews")
+  videoComments VideoComment[]
+
   
 }
 
@@ -267,7 +269,7 @@ model Video {
   views             Int             @default(0)
   isActive          Boolean         @default(true)
   createdAt         DateTime        @default(now())
-
+  comments VideoComment[]
   likes   VideoLike[]
   savedBy SavedVideo[]
   @@index([merchantProfileId])
