@@ -377,3 +377,4 @@ model SavedVideo {
   @@unique([userId, videoId])
   @@index([userId])
 }
+
