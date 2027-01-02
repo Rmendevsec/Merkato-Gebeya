@@ -369,15 +369,17 @@ export const postLiveChat = async (req, res) => {
     if (stream.status !== 'LIVE') {
       return res.status(400).json({ message: 'Stream has ended' });
     }
+const user = await prisma.user.findUnique({
+  where: { id: req.user.id },
+  select: {
+    phone: true,
+    role: true,
+    name: true,
+    merchantProfile: { select: { storeName: true } },
+  },
+});
 
-    const user = await prisma.user.findUnique({
-      where: { id: req.user.id },
-      select: { phone: true, role: true },
-    });
-
-    const userName = user?.phone
-      ? `${user.role === 'MERCHANT' ? 'Seller ' : ''}${user.phone.slice(-4)}`
-      : 'Guest';
+const userName = displayName(user);
 
     const created = await prisma.liveChatMessage.create({
       data: {
