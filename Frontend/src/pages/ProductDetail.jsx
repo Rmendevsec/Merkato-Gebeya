@@ -273,12 +273,8 @@ export default function ProductDetail() {
 
           {/* Merchant */}
           {product.merchantProfile && (
-            <div className="pd-merchant">
-              <div className="pd-merchant-icon">
-                <Icon d={ICONS.store} size={18} />
-              </div>
-              <div>
-                <Link to={`/store/${product.merchantProfile.id}`} className="pd-merchant" style={{ textDecoration: "none", color: "inherit" }}>
+          
+        <Link to={`/store/${product.merchantProfile.id}`} className="pd-merchant" style={{ textDecoration: "none", color: "inherit" }}>
   <div className="pd-merchant-icon">
     <Icon d={ICONS.store} size={18} />
   </div>
@@ -294,15 +290,6 @@ export default function ProductDetail() {
     </div>
   )}
 </Link>
-                <strong>{product.merchantProfile.storeName}</strong>
-              </div>
-              {product.merchantProfile.rating && (
-                <div className="pd-merchant-rating">
-                  <Icon d={ICONS.star} size={14} fill="#f59e0b" stroke="#f59e0b" />
-                  {product.merchantProfile.rating.toFixed(1)}
-                </div>
-              )}
-            </div>
           )}
         </section>
       </div>
