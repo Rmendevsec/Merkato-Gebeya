@@ -54,15 +54,17 @@ export default function AuthPage({ initial = "login" }) {
             : "/auth/register";
 
         // 1. Create user account → get tokens
-        const data = await api(endpoint, {
-          method: "POST",
-          body: {
-            phone: v.phone,
-            email: v.email || undefined,
-            password: v.password,
-          },
-          skipAuth: true,
-        });
+    const data = await api(endpoint, {
+  method: "POST",
+  body: {
+    phone: v.phone,
+    email: v.email || undefined,
+    password: v.password,
+    name: v.name || undefined,
+    ...(r === "merchant" && v.storeName ? { storeName: v.storeName } : {}),
+  },
+  skipAuth: true,
+});
 
         // Store tokens immediately so KYC/vehicle calls are authenticated
         session.set(data);
