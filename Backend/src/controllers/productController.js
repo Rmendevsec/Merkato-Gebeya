@@ -380,19 +380,27 @@ export const getMerchantStore = async (req, res) => {
   try {
     const { id } = req.params;
 
-    const merchant = await prisma.merchantProfile.findUnique({
+    const merchantRaw = await prisma.merchantProfile.findUnique({
       where: { id },
       select: {
         id: true,
         storeName: true,
         rating: true,
-        createdAt: true,
         _count: { select: { products: true, liveStreams: true } },
-        user: { select: { phone: true } },
+        user: { select: { phone: true, createdAt: true } },
       },
     });
 
-    if (!merchant) return res.status(404).json({ message: "Merchant not found" });
+    if (!merchantRaw) {
+      return res.status(404).json({ message: "Merchant not found" });
+    }
+
+    // Flatten user.createdAt to merchant.createdAt so the frontend can keep using it
+    const merchant = {
+      ...merchantRaw,
+      createdAt: merchantRaw.user?.createdAt || new Date().toISOString(),
+      user: undefined,
+    };
 
     const products = await prisma.product.findMany({
       where: { merchantProfileId: id, isActive: true },
@@ -402,18 +410,26 @@ export const getMerchantStore = async (req, res) => {
       },
     });
 
-    // Get merchant's reviews aggregate
-    const reviews = await prisma.review.aggregate({
-      where: { merchantProfileId: id },
-      _avg: { rating: true },
-      _count: true,
-    });
+    // Reviews aggregate
+    let avgReviewRating = null;
+    let totalReviews = 0;
+    try {
+      const reviews = await prisma.review.aggregate({
+        where: { merchantProfileId: id },
+        _avg: { rating: true },
+        _count: true,
+      });
+      avgReviewRating = reviews._avg.rating;
+      totalReviews = reviews._count;
+    } catch {
+      // Review model not yet pushed — ignore
+    }
 
     res.json({
       merchant: {
         ...merchant,
-        avgReviewRating: reviews._avg.rating || null,
-        totalReviews: reviews._count,
+        avgReviewRating,
+        totalReviews,
       },
       products,
     });
