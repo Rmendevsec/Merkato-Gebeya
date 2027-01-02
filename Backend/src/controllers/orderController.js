@@ -16,67 +16,23 @@ const checkoutSchema = z.object({
 export const createOrder = async (req, res) => {
   try {
     const customerId = req.user.id;
-    const validatedData = checkoutSchema.parse(req.body);
-
-    let totalAmount = 0;
-    const orderItemsData = [];
-
-    for (const item of validatedData.items) {
-      const product = await prisma.product.findUnique({
-        where: { id: item.productId }
-      });
-
-      if (!product) {
-        return res.status(404).json({ message: `Product ${item.productId} not found` });
+    const data = checkoutSchema.parse(req.body);
+    const order = await prisma.$transaction(async (tx) => {
+      let totalAmount = 0; const items = [];
+      for (const it of data.items) {
+        const p = await tx.product.findUnique({ where: { id: it.productId } });
+        if (!p || !p.isActive) throw new HttpError(404, 'A product in your cart is no longer available');
+        if (p.merchantProfileId !== data.merchantProfileId) throw new HttpError(400, `${p.name} does not belong to this merchant`);
+        const r = await tx.product.updateMany({ where: { id: p.id, stock: { gte: it.quantity } }, data: { stock: { decrement: it.quantity } } });
+        if (r.count === 0) throw new HttpError(400, `Not enough stock for ${p.name}`);
+        totalAmount += p.price * it.quantity;
+        items.push({ productId: p.id, quantity: it.quantity, price: p.price });
       }
-
-      if (product.merchantProfileId !== validatedData.merchantProfileId) {
-        return res.status(400).json({ message: `Product ${product.name} does not belong to this merchant` });
-      }
-
-      if (product.stock < item.quantity) {
-        return res.status(400).json({ message: `Not enough stock for ${product.name}. Only ${product.stock} left.` });
-      }
-
-      totalAmount += product.price * item.quantity;
-      orderItemsData.push({
-        productId: product.id,
-        quantity: item.quantity,
-        price: product.price
-      });
-    }
-
-    const order = await prisma.order.create({
-      data: {
-        customerId,
-        merchantProfileId: validatedData.merchantProfileId,
-        deliveryAddress: validatedData.deliveryAddress,
-        totalAmount,
-        items: {
-          create: orderItemsData
-        }
-      }
+      return tx.order.create({ data: { customerId, merchantProfileId: data.merchantProfileId, deliveryAddress: data.deliveryAddress, totalAmount, items: { create: items } } });
     });
-
-    for (const item of validatedData.items) {
-      await prisma.product.update({
-        where: { id: item.productId },
-        data: { stock: { decrement: item.quantity } }
-      });
-    }
-
-    res.status(201).json({
-      message: 'Order placed successfully. Waiting for a driver.',
-      order
-    });
-
-  } catch (error) {
-    if (error instanceof z.ZodError) return res.status(400).json({ message: 'Validation error', details: error.errors });
-    console.error(error);
-    res.status(500).json({ message: 'Server error during checkout' });
-  }
+    res.status(201).json({ message: 'Order placed. Waiting for a driver.', order });
+  } catch (e) { fail(res, e, 'Server error during checkout'); }
 };
-
 
 
 export const getAvailableOrders = async (req, res) => {
